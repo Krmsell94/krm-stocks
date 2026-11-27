@@ -1636,7 +1636,89 @@ function _parts(tz, date) {
   return p;
 }
 const _WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
- 
+
+// ════════════════════════════════════════════════════════
+//  تقويم بورصة نيويورك
+//  ────────────────────────────────────────────────────
+//  كانت الساعة تفترض 9:30–16:00 من الإثنين إلى الجمعة بلا استثناء،
+//  فيقول الشريط «السوق مفتوح · يغلق بعد ساعتين» والسوق مقفل من
+//  ساعة — كما حصل في جمعة ما بعد عيد الشكر. والعطل تُحسب هنا بقواعدها
+//  لا تُكتب بقائمة تواريخ، فالقائمة تصدأ بعد سنة ولا ينتبه أحد.
+// ════════════════════════════════════════════════════════
+function _etYMD(date) {
+  const p = {};
+  _dtf('America/New_York', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
+    .formatToParts(date).forEach(x => p[x.type] = x.value);
+  return { y: +p.year, m: +p.month, d: +p.day, wd: _WD.indexOf(p.weekday) };
+}
+// يوم الأسبوع لتاريخ ميلادي، بلا مناطق زمنية
+function _dow(y, m, d) { return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); }
+// العطلة الثابتة تُنقل: السبت ← الجمعة قبلها، الأحد ← الإثنين بعدها
+function _observed(y, m, d) {
+  const w = _dow(y, m, d);
+  if (w === 6) return [m, d - 1];
+  if (w === 0) return [m, d + 1];
+  return [m, d];
+}
+// العطلة المتحرّكة: الـ nth من يوم wd في شهر m
+function _nthWd(y, m, wd, n) {
+  const first = _dow(y, m, 1);
+  return 1 + ((wd - first + 7) % 7) + (n - 1) * 7;
+}
+function _lastWd(y, m, wd) {
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return days - ((_dow(y, m, days) - wd + 7) % 7);
+}
+// الجمعة العظيمة = عيد الفصح − يومان (خوارزمية Meeus الغريغورية)
+function _goodFriday(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const dd = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - dd - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const mm = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * mm + 114) / 31);
+  const day = ((h + l - 7 * mm + 114) % 31) + 1;
+  const gf = new Date(Date.UTC(y, month - 1, day - 2));
+  return [gf.getUTCMonth() + 1, gf.getUTCDate()];
+}
+function _usHolidays(y) {
+  const H = [];
+  const nyd = _dow(y, 1, 1);
+  // رأس السنة: إن وقع سبتاً لا تُقفل البورصة الجمعة التي قبله
+  if (nyd !== 6) H.push(nyd === 0 ? [1, 2] : [1, 1]);
+  H.push([1, _nthWd(y, 1, 1, 3)]);          // مارتن لوثر كنغ
+  H.push([2, _nthWd(y, 2, 1, 3)]);          // عيد الرؤساء
+  H.push(_goodFriday(y));                   // الجمعة العظيمة
+  H.push([5, _lastWd(y, 5, 1)]);            // يوم الذكرى
+  H.push(_observed(y, 6, 19));              // جونتينث
+  H.push(_observed(y, 7, 4));               // الاستقلال
+  H.push([9, _nthWd(y, 9, 1, 1)]);          // يوم العمال
+  H.push([11, _nthWd(y, 11, 4, 4)]);        // عيد الشكر
+  H.push(_observed(y, 12, 25));             // الميلاد
+  return H;
+}
+// الجلسات القصيرة: تُغلق 13:00 بتوقيت نيويورك
+function _usHalfDays(y) {
+  const H = [];
+  const jul4 = _dow(y, 7, 4);
+  if (jul4 >= 2 && jul4 <= 5) H.push([7, 3]);     // عشية الاستقلال، إن كان يوم عمل
+  H.push([11, _nthWd(y, 11, 4, 4) + 1]);          // الجمعة بعد عيد الشكر
+  const dec24 = _dow(y, 12, 24);
+  if (dec24 >= 1 && dec24 <= 5 && _dow(y, 12, 25) !== 6) H.push([12, 24]);
+  return H;
+}
+const _usCal = {};
+function usDayInfo(date) {
+  const { y, m, d, wd } = _etYMD(date);
+  if (wd === 0 || wd === 6) return { weekend: true, closed: true, closeMin: 960 };
+  if (!_usCal[y]) _usCal[y] = { hol: _usHolidays(y), half: _usHalfDays(y) };
+  const same = p => p[0] === m && p[1] === d;
+  if (_usCal[y].hol.some(same)) return { weekend: false, closed: true, closeMin: 960 };
+  if (_usCal[y].half.some(same)) return { weekend: false, closed: false, closeMin: 780 };
+  return { weekend: false, closed: false, closeMin: 960 };
+}
+
 function marketTick() {
   const now = new Date();
   try {
@@ -1670,16 +1752,22 @@ function marketTick() {
       const wd = _WD.indexOf(p.weekday);
       const mins = (+p.hour % 24) * 60 + +p.minute + +p.second / 60;
       const toMs = m => (m - mins) * 60000;
+      const day  = usDayInfo(now);
+      const shut = day.closeMin;                 // 960 عادةً، 780 في الجلسة القصيرة
+      // اليوم التالي الذي تعمل فيه البورصة فعلاً — يقفز فوق العطل
       const nextOpen = () => {
-        let add = 0, d = wd;
-        if (d >= 1 && d <= 5 && mins < 570) return toMs(570);
-        do { add++; d = (d + 1) % 7; } while (d === 0 || d === 6);
-        return toMs(570 + add * 1440);
+        if (!day.closed && mins < 570) return toMs(570);
+        for (let add = 1; add <= 10; add++) {
+          const probe = new Date(now.getTime() + add * 86400000);
+          if (!usDayInfo(probe).closed) return toMs(570 + add * 1440);
+        }
+        return toMs(570 + 1440);
       };
-      if (wd === 0 || wd === 6)            { cls='closed'; t='السوق مغلق · عطلة نهاية الأسبوع'; c='يفتح بعد ' + _hms(nextOpen()); }
-      else if (mins >= 570 && mins < 960)  { cls='open';   t='السوق مفتوح';     c='يغلق بعد ' + _hms(toMs(960)); }
+      if (day.weekend)                     { cls='closed'; t='السوق مغلق · عطلة نهاية الأسبوع'; c='يفتح بعد ' + _hms(nextOpen()); }
+      else if (day.closed)                 { cls='closed'; t='السوق مغلق · عطلة رسمية'; c='يفتح بعد ' + _hms(nextOpen()); }
+      else if (mins >= 570 && mins < shut) { cls='open';   t='السوق مفتوح' + (shut === 780 ? ' · جلسة قصيرة' : ''); c='يغلق بعد ' + _hms(toMs(shut)); }
       else if (mins >= 240 && mins < 570)  { cls='pre';    t='ما قبل الافتتاح'; c='يفتح بعد ' + _hms(toMs(570)); }
-      else if (mins >= 960 && mins < 1200) { cls='post';   t='ما بعد الإغلاق';  c='الافتتاح الجاي بعد ' + _hms(nextOpen()); }
+      else if (mins >= shut && mins < 1200){ cls='post';   t='ما بعد الإغلاق';  c='الافتتاح الجاي بعد ' + _hms(nextOpen()); }
       else                                 { cls='closed'; t='السوق مغلق';      c='يفتح بعد ' + _hms(nextOpen()); }
     }
     const S = document.getElementById('sess');
