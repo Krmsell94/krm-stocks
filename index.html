@@ -2318,7 +2318,7 @@ async function buildToday(rows, nReady) {
       items.push({
         ic: '🔔',
         tx: `<b>${acted.length === 1 ? 'مركز يحتاج قراراً' : acted.length + ' مراكز تحتاج قراراً'}</b>`
-          + `<span class="today-sub">حسب آخر إغلاق — راجعها قبل فتح السوق.</span>` + acted.join('')
+          + `<span class="today-sub">حسب آخر سعر معروف — يتأخر حتى نصف ساعة أثناء السوق.</span>` + acted.join('')
       });
     }
     if (calm.length) {
@@ -3207,8 +3207,10 @@ async function loadPortfolio() {
     const pnl = (t.status !== 'open' && t.close_price && t.entry)
       ? ((t.close_price - t.entry) / t.entry * 100)
       : (live ? live.pnl : null);
+    // ليست «إغلاقاً» دائماً: الحارس يُحدّث سعر مراكزك كل نصف ساعة
+    // أثناء السوق، فقد يكون السعر من داخل الجلسة لا من إغلاقها.
     const pnlCell = pnl === null ? '—'
-      : `<span class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}"${live ? ' title="محسوبة على آخر إغلاق"' : ''}>${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%${live ? ' <span style="font-size:9px;color:var(--text2)">إغلاق</span>' : ''}</span>`;
+      : `<span class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}"${live ? ' title="آخر سعر معروف — يتأخر حتى نصف ساعة أثناء السوق"' : ''}>${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%${live ? ' <span style="font-size:9px;color:var(--text2)">آخر سعر</span>' : ''}</span>`;
     const stateCell = statusLabel
       + (live && live.tag ? `<div class="today-pill ${live.cls}" style="margin-top:3px">${live.tag}</div>` : '');
     const tr = document.createElement('tr');
