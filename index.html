@@ -2325,6 +2325,9 @@ async function buildToday(rows, nReady) {
   }
 
   const d = new Date().toLocaleDateString('ar-SA-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+  // السطر القديم يقول نفس ما يقوله السطر الأول هنا، فلا نكرّره
+  const lead = document.getElementById('foras-lead');
+  if (lead) lead.style.display = 'none';
   el.innerHTML =
     `<div class="today">
        <div class="today-h"><b>🗓️ ماذا أفعل اليوم</b><span class="d">${d}</span></div>
