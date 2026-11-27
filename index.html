@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>KRM Stocks</title>
+<!-- تثبيت على الشاشة الرئيسية: شرط آيفون لقبول إشعارات الويب -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KRM">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1484,15 +1492,21 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
- 
+import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js';
+
+// ملاحظة: كان messagingSenderId و appId هنا يخصّان تطبيقاً قديماً
+// (‎908147806508) لا وجود له في المشروع. الدخول وقاعدة البيانات لا
+// يستعملانهما فما ظهر الخلل، لكن الإشعارات تعتمد عليهما اعتماداً
+// كاملاً ولم تكن لتعمل أبداً. هذه القيم من إعدادات المشروع نفسه.
 const app = initializeApp({
   apiKey: "AIzaSyDfG990oKmfDIjvgcyRufhNv-VK4DyyG4A",
   authDomain: "krm-stocks.firebaseapp.com",
   projectId: "krm-stocks",
-  storageBucket: "krm-stocks.appspot.com",
-  messagingSenderId: "908147806508",
-  appId: "1:908147806508:web:be9c49e1d6e23c5c91c3c1"
+  storageBucket: "krm-stocks.firebasestorage.app",
+  messagingSenderId: "317882690506",
+  appId: "1:317882690506:web:790be2a4214f8270bcfd33"
 });
+window._fbMessaging = { getMessaging, getToken, onMessage, isSupported, app };
  
 const db = getFirestore(app);
 const auth = getAuth(app);
@@ -2382,26 +2396,119 @@ function notifyNewReady(syms) {
   } catch (e) {}
 }
  
+// ════════════════════════════════════════════════════════
+//  إشعارات تصل والموقع مغلق
+//  ────────────────────────────────────────────────────
+//  التنبيه القديم كان إشعاراً محلّياً: لا يظهر إلا والصفحة مفتوحة
+//  في المتصفّح، أي أنه عديم الفائدة عملياً. هذا يسجّل الجهاز عند
+//  Firebase، والحارس في GitHub Actions هو من يرسل.
+//
+//  الآيفون لا يقبل إشعارات المواقع إلا بعد «إضافة إلى الشاشة
+//  الرئيسية»، وهذا قيد من آبل لا حيلة فيه، فنقوله صراحةً بدل أن
+//  يضغط الزرّ ولا يحدث شيء.
+// ════════════════════════════════════════════════════════
+// مفتاح Web Push العام — عام بطبيعته، ونظيره الخاص عند Firebase وحده
+const VAPID_KEY = 'BNbbsuYGKssyOCLJOtlRDU6Pc2DBhZb5AEWBcfhKdg661F5ofWGAjGvyX19dYs-XSgSR_q4kLSFGu1JlAnq6FNM';
+
+function isIOS() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isStandalone() {
+  return window.navigator.standalone === true
+      || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+
 window.enableNotifs = async function() {
-  if (!('Notification' in window)) {
-    alert('متصفحك لا يدعم الإشعارات.\n\nفي آيفون: افتح زرّ المشاركة ← «إضافة إلى الشاشة الرئيسية»، ثم افتح الموقع من الأيقونة وفعّل التنبيه من هناك.');
+  if (isIOS() && !isStandalone()) {
+    alert('في الآيفون لازم تضيف الموقع للشاشة الرئيسية أولاً:\n\n'
+        + '١ — اضغط زرّ المشاركة (المربّع مع السهم) في أسفل سفاري\n'
+        + '٢ — اختر «إضافة إلى الشاشة الرئيسية»\n'
+        + '٣ — افتح الموقع من الأيقونة الجديدة، ثم اضغط «فعّل التنبيه» من هناك\n\n'
+        + 'هذا قيد من آبل على كل المواقع، ومرّة واحدة فقط.');
     return;
   }
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    alert('متصفحك لا يدعم الإشعارات.');
+    return;
+  }
+
+  let perm;
   try {
-    const perm = await Notification.requestPermission();
-    if (perm === 'granted') {
-      new Notification('تم التفعيل', { body: 'سأنبّهك حين يكتمل سهم.' });
-    } else if (perm === 'denied') {
-      alert('الإشعارات ممنوعة لهذا الموقع. فعّلها من إعدادات المتصفح ثم أعد المحاولة.');
-    }
-  } catch (e) {}
+    perm = await Notification.requestPermission();
+  } catch (e) { perm = 'denied'; }
+  if (perm !== 'granted') {
+    alert('الإشعارات ممنوعة لهذا الموقع. فعّلها من إعدادات المتصفح ثم أعد المحاولة.');
+    paintNotifyBtn();
+    return;
+  }
+
+  const ok = await registerPush(true);
   paintNotifyBtn();
+  if (ok) {
+    try {
+      new Notification('تم التفعيل ✅', { body: 'سأنبّهك عند اختراق وقف أو بلوغ هدف، والموقع مغلق.' });
+    } catch (e) {}
+  }
 };
- 
+
+// يُستدعى عند كل تحميل أيضاً: رمز الجهاز يتغيّر من حين لآخر، وإن
+// لم نُجدّده صمتت الإشعارات بلا سبب ظاهر.
+async function registerPush(loud) {
+  if (!VAPID_KEY) {
+    if (loud) alert('الإشعارات قيد الإعداد — مفتاح الدفع لم يُضف بعد.');
+    return false;
+  }
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+  if (!('serviceWorker' in navigator)) return false;
+  const M = window._fbMessaging;
+  if (!M) return false;
+  try {
+    if (!(await M.isSupported())) {
+      if (loud) alert('متصفحك لا يدعم إشعارات الدفع.');
+      return false;
+    }
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    const messaging = M.getMessaging(M.app);
+    const token = await M.getToken(messaging, {
+      vapidKey: VAPID_KEY, serviceWorkerRegistration: reg
+    });
+    if (!token) return false;
+
+    await waitForDB();
+    const uid = await waitForUID();
+    const { doc, setDoc } = window._firestoreOps;
+    await setDoc(doc(window._db, 'users', uid, 'tokens', token), {
+      ua: navigator.userAgent.slice(0, 180),
+      standalone: isStandalone(),
+      updated: new Date().toISOString()
+    });
+
+    // إشعار يصل والصفحة مفتوحة لا يمرّ على عامل الخدمة
+    M.onMessage(messaging, p => {
+      const n = (p && p.notification) || {};
+      try {
+        new Notification(n.title || 'KRM Stocks', { body: n.body || '', tag: (p.data || {}).tag });
+      } catch (e) {}
+    });
+    return true;
+  } catch (e) {
+    console.error('[push]', e);
+    if (loud) alert('تعذّر تفعيل الإشعارات: ' + (e && e.message ? e.message : e));
+    return false;
+  }
+}
+
 function paintNotifyBtn() {
   const b = document.getElementById('notifBtn');
   if (!b) return;
   const ok = ('Notification' in window) && Notification.permission === 'granted';
+  if (isIOS() && !isStandalone() && !ok) {
+    b.textContent = '📲 أضفه للشاشة الرئيسية';
+    b.classList.remove('on');
+    return;
+  }
   b.textContent = ok ? '🔔 التنبيه مفعّل' : '🔕 فعّل التنبيه';
   b.classList.toggle('on', ok);
 }
@@ -3593,6 +3700,7 @@ setInterval(() => {
     loadMarket();
     checkForNewRun();
     paintNotifyBtn();
+    registerPush(false);   // رمز الجهاز يتغيّر، فنُجدّده بصمت كل دخول
   }
 }, 300);
  
