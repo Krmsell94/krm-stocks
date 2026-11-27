@@ -1040,6 +1040,25 @@ body {
 .hist-note { font-size:11px; color:var(--text2); line-height:1.7; margin-top:8px }
 .hist-tag { font-size:10px; padding:1px 6px; border-radius:5px; border:1px solid var(--border) }
 .hist-tag.rdy { color:var(--green); border-color:var(--green) }
+
+/* ── ماذا أفعل اليوم ── */
+.today { border:1px solid var(--border); border-radius:12px; background:var(--card-bg);
+         padding:13px 15px; margin-bottom:14px }
+.today-h { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px }
+.today-h b { font-size:14px }
+.today-h .d { font-size:11px; color:var(--text2) }
+.today-row { display:flex; gap:9px; align-items:flex-start; padding:8px 0;
+             border-top:1px solid var(--border); font-size:13px; line-height:1.7 }
+.today-row:first-of-type { border-top:0 }
+.today-row .ic { font-size:15px; line-height:1.5; flex:0 0 auto }
+.today-row .tx { flex:1 1 auto; min-width:0 }
+.today-row .tx b { font-weight:700 }
+.today-sub { font-size:11px; color:var(--text2); display:block; margin-top:2px }
+.today-pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px;
+              border:1px solid var(--border); margin:2px 3px 0 0; white-space:nowrap }
+.today-pill.ok  { color:var(--green); border-color:var(--green) }
+.today-pill.bad { color:var(--red);   border-color:var(--red) }
+.today-none { font-size:12px; color:var(--text2); padding:4px 0 }
 </style>
 </head>
 <body>
@@ -1199,6 +1218,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <span id="lastUpdate">جاري التحميل...</span>
         <button id="notifBtn" class="notif-btn" onclick="enableNotifs()">🔕 فعّل التنبيه</button>
       </div>
+      <div id="today-wrap"></div>
       <div id="foras-lead"></div>
       <div id="foras-wrap">
         <div class="section-head section-ready">
@@ -2137,6 +2157,181 @@ function arConds(n) {
   return `${n} شرطاً`;
 }
  
+// ════════════════════════════════════════════════════════
+//  أسعار آخر إغلاق — يكتبها الفارز في meta/prices لكل رمز حلال.
+//  المتصفّح لا يملك مصدر سعر، فكانت المحفظة تعرض «—» لكل مركز
+//  مفتوح مهما طال. طلبٌ واحد يكفي الصفحة كلّها.
+// ════════════════════════════════════════════════════════
+let _priceMap = null;
+
+async function loadPrices(force) {
+  if (_priceMap && !force) return _priceMap;
+  try {
+    await waitForDB();
+    const { getDoc, doc } = window._firestoreOps;
+    const s = await getDoc(doc(window._db, 'meta', 'prices'));
+    _priceMap = (s && s.exists()) ? (s.data() || {}) : {};
+  } catch (e) {
+    _priceMap = _priceMap || {};
+  }
+  return _priceMap;
+}
+
+// الرموز السعودية أرقام (1120)، والأمريكية حروف — والمحفظة القديمة
+// لا تحفظ السوق، فنستنتجه بدل أن نُسقِط الصفقات القديمة.
+function guessMarket(sym) {
+  return /^\d+$/.test(String(sym || '').trim()) ? 'sa' : 'us';
+}
+
+function lastPrice(sym, market) {
+  if (!_priceMap) return null;
+  const mk  = market || guessMarket(sym);
+  const tbl = _priceMap[mk] || {};
+  const v   = tbl[String(sym || '').trim().toUpperCase()];
+  return (typeof v === 'number' && isFinite(v)) ? v : null;
+}
+
+function curOf(mk) { return (mk === 'sa') ? 'ر.س ' : '$'; }
+
+function fmtPx(v, mk) {
+  return (v == null) ? '—' : curOf(mk) + Number(v).toFixed(2);
+}
+
+// حالة مركز مفتوح أمام هدفه ووقفه. المسافة تُقاس من الدخول، لا من
+// السعر المطلق: سهم بريال واحد وسهم بمئة لا يُقاسان بنفس المسطرة.
+function positionState(t, px) {
+  if (px == null || !t || !Number(t.entry)) return null;
+  const entry = Number(t.entry);
+  const pnl   = (px - entry) / entry * 100;
+  const t1    = Number(t.target1)   || null;
+  const sl    = Number(t.stop_loss) || null;
+  let tag = '', cls = '', act = '';
+  if (sl && px <= sl) {
+    tag = '🛑 تحت الوقف'; cls = 'bad'; act = 'الوقف مخترق';
+  } else if (t1 && px >= t1) {
+    tag = '🎯 بلغ الهدف'; cls = 'ok'; act = 'جنِ الربح أو ارفع الوقف';
+  } else if (sl && entry > sl && (px - sl) / (entry - sl) <= 0.25) {
+    tag = '⚠️ قرب الوقف'; cls = 'bad'; act = 'المسافة للوقف قصيرة';
+  } else if (t1 && t1 > entry && (t1 - px) / (t1 - entry) <= 0.25) {
+    tag = '🔥 قرب الهدف'; cls = 'ok'; act = 'اقترب من الهدف';
+  }
+  return { pnl, tag, cls, act };
+}
+
+// ── ما ظهر اليوم ولم يكن أمس ──
+// مقارنةٌ في المتصفّح بلا قراءة إضافية من القاعدة: الصفحة تُحدّث
+// نفسها كل خمس دقائق، وقراءة مئة وثيقة في كل مرّة ترفٌ بلا داعٍ.
+const SEEN_ALL_KEY = '_krm_seen_syms';
+
+function freshToday(mk, syms) {
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(SEEN_ALL_KEY) || '{}'); } catch (e) {}
+  const today = new Date().toISOString().slice(0, 10);
+  const rec   = store[mk];
+  let prev;
+  if (rec && rec.date === today)            prev = rec.prev || [];
+  else if (rec && Array.isArray(rec.list))  prev = rec.list;
+  else                                      prev = syms;      // أول تحميل: لا أمس نعرفه
+  const known = new Set(prev);
+  const fresh = syms.filter(s => !known.has(s));
+  store[mk] = { date: today, prev: prev, list: syms };
+  try { localStorage.setItem(SEEN_ALL_KEY, JSON.stringify(store)); } catch (e) {}
+  return fresh;
+}
+
+// ════════════════════════════════════════════════════════
+//  «ماذا أفعل اليوم» — الصفحة كانت تعرض خمسين بطاقة ولا تقول
+//  للقارئ ماذا يفعل بها. هذا القسم يجمع: هل أدخل؟ وماذا عن
+//  مراكزي القائمة؟ وما الجديد؟ في ثلاثة أسطر.
+// ════════════════════════════════════════════════════════
+async function buildToday(rows, nReady) {
+  const el = document.getElementById('today-wrap');
+  if (!el) return;
+  const mk  = _currentMarket;
+  const cur = curOf(mk);
+  el.innerHTML = '';
+
+  try { await loadPrices(); } catch (e) {}
+  if (!Array.isArray(_portfolioTrades) || !_portfolioTrades.length) {
+    try { await loadPortfolio(); } catch (e) {}
+  }
+  if (mk !== _currentMarket) return;    // بدّل السوق أثناء التحميل
+
+  const items = [];
+
+  // ① الدخول
+  if (nReady > 0) {
+    const r = rows.filter(x => x.ready).slice(0, 5);
+    const pills = r.map(x => {
+      const px = x.data && x.data.close;
+      return `<span class="today-pill ok">${x.sym}${px ? ' · ' + cur + Number(px).toFixed(2) : ''}</span>`;
+    }).join('');
+    items.push({
+      ic: '✅',
+      tx: `<b>${nReady === 1 ? 'سهم واحد جاهز للدخول' : nReady + ' أسهم جاهزة للدخول'}</b>`
+        + `<span class="today-sub">راجع بطاقته أدناه قبل الشراء: الدخول والوقف والهدف مكتوبة فيها.</span>`
+        + pills
+    });
+  } else {
+    const near = rows.slice(0, 3);
+    items.push({
+      ic: '⏸️',
+      tx: `<b>لا دخول اليوم</b>`
+        + `<span class="today-sub">لا سهم استوفى الشروط. الانتظار قرارٌ أيضاً.</span>`
+        + near.map(x => `<span class="today-pill">${x.sym} · ينقصه ${arConds(x.miss)}</span>`).join('')
+    });
+  }
+
+  // ② مراكزك
+  const open = (_portfolioTrades || []).filter(t => t.status === 'open');
+  if (!open.length) {
+    items.push({ ic: '💼', tx: '<b>لا مراكز مفتوحة</b><span class="today-sub">ما سجّلته في محفظتي يظهر هنا بربحه وحالته.</span>' });
+  } else {
+    const acted = [], calm = [];
+    open.forEach(t => {
+      const sym = t.symbol || t.sym;
+      const tm  = t.market || guessMarket(sym);
+      const px  = lastPrice(sym, tm);
+      const st  = positionState(t, px);
+      if (!st) { calm.push(`<span class="today-pill">${sym} · لا سعر</span>`); return; }
+      const sign = st.pnl >= 0 ? '+' : '';
+      const pct  = `<bdi dir="ltr">${sign}${st.pnl.toFixed(1)}%</bdi>`;
+      const pill = `<span class="today-pill ${st.pnl >= 0 ? 'ok' : 'bad'}"><bdi>${sym}</bdi> ${pct}</span>`;
+      if (st.tag) acted.push(`<span class="today-pill ${st.cls}">${st.tag} <bdi>${sym}</bdi> · ${pct} · <bdi dir="ltr">${fmtPx(px, tm)}</bdi></span>`);
+      else calm.push(pill);
+    });
+    if (acted.length) {
+      items.push({
+        ic: '🔔',
+        tx: `<b>${acted.length === 1 ? 'مركز يحتاج قراراً' : acted.length + ' مراكز تحتاج قراراً'}</b>`
+          + `<span class="today-sub">حسب آخر إغلاق — راجعها قبل فتح السوق.</span>` + acted.join('')
+      });
+    }
+    if (calm.length) {
+      items.push({ ic: '💼', tx: `<b>${calm.length === 1 ? 'مركز ماشٍ' : calm.length + ' مراكز ماشية'}</b>` + calm.join('') });
+    }
+  }
+
+  // ③ الجديد
+  const fresh = freshToday(mk, rows.map(r => r.sym));
+  if (fresh.length) {
+    items.push({
+      ic: '🆕',
+      tx: `<b>${fresh.length === 1 ? 'سهم جديد في القائمة' : fresh.length + ' أسهم جديدة في القائمة'}</b>`
+        + `<span class="today-sub">لم تكن موجودة آخر مرة فتحت الموقع فيها.</span>`
+        + fresh.slice(0, 8).map(s => `<span class="today-pill">${s}</span>`).join('')
+        + (fresh.length > 8 ? `<span class="today-pill">+${fresh.length - 8}</span>` : '')
+    });
+  }
+
+  const d = new Date().toLocaleDateString('ar-SA-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+  el.innerHTML =
+    `<div class="today">
+       <div class="today-h"><b>🗓️ ماذا أفعل اليوم</b><span class="d">${d}</span></div>
+       ${items.map(i => `<div class="today-row"><span class="ic">${i.ic}</span><span class="tx">${i.tx}</span></div>`).join('')}
+     </div>`;
+}
+
 function paintForasLead(rows, nReady) {
   const el = document.getElementById('foras-lead');
   if (!el) return;
@@ -2266,6 +2461,7 @@ async function loadForas() {
     });
  
     paintForasLead(rows, nReady);
+    buildToday(rows, nReady);
     notifyNewReady(rows.filter(r => r.ready).map(r => r.sym));
  
     cReady.textContent = nReady;
@@ -2847,7 +3043,7 @@ window.savePortfolioTrade = async function() {
   const sl = parseFloat(document.getElementById('pf-sl').value) || null;
   if (!sym || !entry || !qty) { alert('يرجى إدخال السهم والسعر والكمية'); return; }
   const id = sym + '_manual_' + Date.now();
-  const trade = { id, symbol: sym, sym, entry, qty, date, target1: t1, stop_loss: sl, status: 'open', source: 'manual', registeredAt: new Date().toISOString() };
+  const trade = { id, symbol: sym, sym, market: _currentMarket || guessMarket(sym), entry, qty, date, target1: t1, stop_loss: sl, status: 'open', source: 'manual', registeredAt: new Date().toISOString() };
   // Save to localStorage first (always works)
   const map = lsPortLoad();
   map[id] = trade;
@@ -2890,12 +3086,21 @@ async function loadPortfolio() {
   }
   trades.sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1)
                      || String(b.date || '').localeCompare(String(a.date || '')));
+  // المركز المفتوح كان يعرض «—» في خانة الربح إلى أن تبيعه. الفارز
+  // يحفظ آخر إغلاق لكل رمز حلال، فنحسبه هنا ونقول صراحةً إنه إغلاق.
+  try { await loadPrices(); } catch (e) {}
   trades.forEach(t => {
     const statusLabel = t.status === 'open' ? '<span class="status-open">مفتوحة</span>' : '<span class="status-closed">مغلقة</span>';
+    const tSym = t.symbol || t.sym;
+    const tMk  = t.market || guessMarket(tSym);
+    const live = (t.status === 'open') ? positionState(t, lastPrice(tSym, tMk)) : null;
     const pnl = (t.status !== 'open' && t.close_price && t.entry)
-      ? ((t.close_price - t.entry) / t.entry * 100) : null;
+      ? ((t.close_price - t.entry) / t.entry * 100)
+      : (live ? live.pnl : null);
     const pnlCell = pnl === null ? '—'
-      : `<span class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%</span>`;
+      : `<span class="${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}"${live ? ' title="محسوبة على آخر إغلاق"' : ''}>${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%${live ? ' <span style="font-size:9px;color:var(--text2)">إغلاق</span>' : ''}</span>`;
+    const stateCell = statusLabel
+      + (live && live.tag ? `<div class="today-pill ${live.cls}" style="margin-top:3px">${live.tag}</div>` : '');
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${t.symbol || t.sym}</strong></td>
@@ -2904,7 +3109,7 @@ async function loadPortfolio() {
       <td>${t.target1 ? '$'+Number(t.target1).toFixed(2) : '—'}</td>
       <td>${t.stop_loss ? '$'+Number(t.stop_loss).toFixed(2) : '—'}</td>
       <td style="font-size:11px">${t.date || '—'}</td>
-      <td>${statusLabel}</td>
+      <td>${stateCell}</td>
       <td>${pnlCell}</td>
       <td>
         ${t.status === 'open'
