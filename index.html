@@ -1022,6 +1022,24 @@ body {
 .bench td:first-child, .bench th:first-child { text-align:right; color:var(--text2); font-size:12px }
 .bench tr + tr { border-top:1px solid var(--border) }
 .bench-note { font-size:11px; color:var(--text2); margin-top:8px; line-height:1.6 }
+
+/* ── سجلّ الفرص ── */
+.hist-sum { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px }
+.hist-box { background:var(--bg2); border:1px solid var(--border); border-radius:8px;
+            padding:9px 14px; text-align:center; min-width:86px }
+.hist-box .k { font-size:11px; color:var(--text2) }
+.hist-box .v { font-size:19px; font-weight:700 }
+.hist-cmp { border:1px solid var(--border); border-radius:9px; background:var(--bg2);
+            padding:11px 13px; margin-bottom:12px }
+.hist-cmp h4 { margin:0 0 8px; font-size:12px; color:var(--text2); font-weight:600 }
+.hist-cmp table { width:100%; border-collapse:collapse; font-size:13px }
+.hist-cmp th, .hist-cmp td { padding:5px 4px; text-align:center }
+.hist-cmp th { font-size:11px; color:var(--text2) }
+.hist-cmp td:first-child, .hist-cmp th:first-child { text-align:right; font-size:12px; color:var(--text2) }
+.hist-cmp tr + tr { border-top:1px solid var(--border) }
+.hist-note { font-size:11px; color:var(--text2); line-height:1.7; margin-top:8px }
+.hist-tag { font-size:10px; padding:1px 6px; border-radius:5px; border:1px solid var(--border) }
+.hist-tag.rdy { color:var(--green); border-color:var(--green) }
 </style>
 </head>
 <body>
@@ -1255,7 +1273,8 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <div class="perf-section-title">⚡ صفقات تلقائية (<span id="perf-market-label">الفرص والارتكاز</span>)</div>
         <div id="perf-summary" style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;"></div>
         <div id="perf-bench" style="margin-bottom:14px"></div>
-        <table class="trades-table">
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <table class="trades-table" style="min-width:620px">
           <thead>
             <tr>
               <th>السهم</th><th>الدخول</th><th>التاريخ</th>
@@ -1264,7 +1283,13 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
             </tr>
           </thead>
           <tbody id="perf-tbody"></tbody>
-        </table>
+        </table></div>
+      </div>
+ 
+      <!-- ── سجلّ الفرص ── -->
+      <div class="perf-section" style="margin-top:18px">
+        <div class="perf-section-title">📜 سجلّ الفرص — كل سهم ظهر، اشتريته أو لا</div>
+        <div id="hist-wrap"></div>
       </div>
     </div>
  
@@ -1309,7 +1334,8 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
           <button class="btn-cancel-buy" onclick="toggleAddPortfolio()" style="flex:1">إلغاء</button>
         </div>
       </div>
-      <table class="trades-table">
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <table class="trades-table" style="min-width:620px">
         <thead>
           <tr>
             <th>السهم</th><th>الدخول</th><th>الكمية</th>
@@ -1318,7 +1344,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
           </tr>
         </thead>
         <tbody id="portfolio-tbody"></tbody>
-      </table>
+      </table></div>
     </div>
  
     <!-- ── CALENDAR PAGE ── -->
@@ -1821,7 +1847,7 @@ function paintPerfLabel() {
     : 'الفرص والارتكاز - السعودية 🇸🇦';
 }
 // أُبقيت للتوافق مع أي استدعاء قديم: السوق صار يُحدَّد من الأعلى
-window.switchPerfMarket = function() { paintPerfLabel(); loadPerformance(); };
+window.switchPerfMarket = function() { paintPerfLabel(); loadPerformance(); loadHistory(); };
  
 function reloadCurrentTab() {
   // الصفحة الظاهرة هي الحقيقة، لا الزرّ المضيء. كان يُقرأ من الزرّ،
@@ -1833,7 +1859,7 @@ function reloadCurrentTab() {
   if (tab === 'foras') loadForas();
   else if (tab === 'arkitaz') loadArkitaz();
   else if (tab === 'mylist') loadMyList();
-  else if (tab === 'performance') loadPerformance();
+  else if (tab === 'performance') { loadPerformance(); loadHistory(); }
   else if (tab === 'portfolio') loadPortfolio();
 }
  
@@ -1851,7 +1877,7 @@ window.switchTab = function(tab, el) {
   if (tab === 'foras') loadForas();
   else if (tab === 'arkitaz') loadArkitaz();
   else if (tab === 'mylist') loadMyList();
-  else if (tab === 'performance') loadPerformance();
+  else if (tab === 'performance') { loadPerformance(); loadHistory(); }
   else if (tab === 'portfolio') loadPortfolio();
   else if (tab === 'calendar') loadCalendar();
 };
@@ -2359,6 +2385,107 @@ function autoRegisterPaperTrade(sym, data) {
 }
  
 // ── Load Performance (auto trades) — مفصول حسب السوق ──
+// ══ سجلّ الفرص ══
+// كل سهم ظهر في الفرص يُسجَّل مرة ويُتتبَّع 20 يوم تداول. والمقارنة
+// بين "جاهز" و"متابعة" هي الجواب على السؤال الوحيد المهم: هل شروط
+// الدخول تساوي شيئاً، أم أن متابعةً عمياء تعطي النتيجة نفسها؟
+const HIST_MIN_N = 20;   // دون هذا العدد لا تُقرأ النسب حكماً
+
+async function loadHistory() {
+  const wrap = document.getElementById('hist-wrap');
+  if (!wrap) return;
+  wrap.innerHTML = '<div style="color:var(--text2);font-size:13px">⏳ جاري التحميل...</div>';
+  let rows = [];
+  try {
+    await waitForDB();
+    const { getDocs, collection } = window._firestoreOps;
+    const snap = await getDocs(collection(window._db, 'history'));
+    snap.forEach(d => rows.push({ ...d.data(), id: d.id }));
+  } catch (e) {
+    wrap.innerHTML = '<div style="color:var(--text2);font-size:13px">تعذّر تحميل السجلّ.</div>';
+    return;
+  }
+  const mk = _currentMarket || 'us';
+  rows = rows.filter(r => (r.market || 'us') === mk);
+  if (!rows.length) {
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon">📜</div>' +
+      'السجلّ فارغ في هذا السوق.<br><span style="opacity:.75">' +
+      'يبدأ الفارز بتسجيل كل فرصة تظهر ويتتبّعها 20 يوم تداول. ' +
+      'أول نتائج ذات معنى بعد نحو شهر.</span></div>';
+    return;
+  }
+  rows.sort((a, b) => String(b.first_seen || '').localeCompare(String(a.first_seen || '')));
+
+  const done  = rows.filter(r => r.done);
+  const ready = rows.filter(r => r.ready);
+  const watch = rows.filter(r => !r.ready);
+  const vals = (a, k) => a.map(x => x[k]).filter(x => x != null && isFinite(x));
+  const avg  = (a, k) => { const v = vals(a, k); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+  const win  = (a, k) => { const v = vals(a, k); return v.length ? v.filter(x => x > 0).length / v.length * 100 : null; };
+  const cnt  = (a, k) => vals(a, k).length;
+  const fmt  = v => v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+  const col  = v => v == null ? 'var(--text2)' : v >= 0 ? 'var(--green)' : 'var(--red)';
+  const box  = (k, v, c) => '<div class="hist-box"><div class="k">' + k + '</div><div class="v"' +
+                            (c ? ' style="color:' + c + '"' : '') + '>' + v + '</div></div>';
+
+  const line = (label, arr) =>
+    '<tr><td>' + label + ' <span style="opacity:.6">(' + arr.length + ')</span></td>' +
+    ['d5', 'd10', 'd20'].map(k => {
+      const n = cnt(arr, k);
+      if (n < 3) return '<td style="color:var(--text2)">—</td>';
+      return '<td><span style="color:' + col(avg(arr, k)) + ';font-weight:700">' + fmt(avg(arr, k)) +
+             '</span><div style="font-size:10px;color:var(--text2)">' +
+             Math.round(win(arr, k)) + '% رابحة · ' + n + '</div></td>';
+    }).join('') + '</tr>';
+
+  const nAll = cnt(rows, 'd5');
+  let note;
+  if (nAll < HIST_MIN_N) {
+    note = 'العيّنة ' + nAll + ' فرصة اكتمل لها 5 أيام، من نحو ' + HIST_MIN_N +
+           ' يُعتدّ بها. اقرأ الأرقام كمؤشّر أوّلي لا كحكم.';
+  } else {
+    note = 'العيّنة ' + nAll + ' فرصة — صارت ذات دلالة. ';
+    const ar = avg(ready, 'd10'), aw = avg(watch, 'd10');
+    if (ar != null && aw != null && cnt(ready, 'd10') >= 5 && cnt(watch, 'd10') >= 5) {
+      note += ar > aw
+        ? 'و«جاهز» يتفوّق على «متابعة» بـ' + (ar - aw).toFixed(2) + ' نقطة بعد 10 أيام — شروط الدخول تضيف قيمة.'
+        : 'و«جاهز» لا يتفوّق على «متابعة» بعد 10 أيام (' + fmt(ar) + ' مقابل ' + fmt(aw) + ') — شروط الدخول تحتاج مراجعة.';
+    }
+  }
+
+  const cur = mk === 'sa' ? 'ر.س ' : '$';
+  const cell = (r, k) => r[k] == null
+    ? '<td style="color:var(--text2)">—</td>'
+    : '<td style="color:' + col(r[k]) + '">' + fmt(r[k]) + '</td>';
+  const tbl = rows.slice(0, 40).map(r =>
+    '<tr><td><strong>' + r.symbol + '</strong> ' +
+    (r.ready ? '<span class="hist-tag rdy">جاهز</span>' : '<span class="hist-tag">متابعة</span>') +
+    '</td><td style="font-size:11px">' + (r.first_seen || '—') + '</td>' +
+    '<td>' + (r.entry != null ? cur + Number(r.entry).toFixed(2) : '—') + '</td>' +
+    cell(r, 'd5') + cell(r, 'd10') + cell(r, 'd20') +
+    '<td style="color:var(--green)">' + (r.max_gain != null ? fmt(r.max_gain) : '—') + '</td>' +
+    '<td style="color:var(--red)">'  + (r.max_drop != null ? fmt(r.max_drop) : '—') + '</td></tr>'
+  ).join('');
+
+  wrap.innerHTML =
+    '<div class="hist-sum">' +
+      box('فرص مسجّلة', rows.length) +
+      box('اكتمل تتبّعها', done.length, 'var(--blue)') +
+      box('كان «جاهز»', ready.length, 'var(--green)') +
+      box('كان «متابعة»', watch.length) +
+    '</div>' +
+    '<div class="hist-cmp"><h4>هل شروط الدخول تضيف قيمة؟ — متوسط العائد بعد الظهور</h4>' +
+      '<table><tr><th>الحالة عند الظهور</th><th>بعد 5 أيام</th><th>بعد 10</th><th>بعد 20</th></tr>' +
+      line('✅ جاهز', ready) + line('👀 متابعة', watch) + '</table>' +
+      '<div class="hist-note">' + note + '</div></div>' +
+    // ثمانية أعمدة أعرض من الجوال: يُمرَّر الجدول داخل إطاره لا الصفحة كلها
+    '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+    '<table class="trades-table" style="min-width:560px"><thead><tr><th>السهم</th><th>ظهر في</th><th>السعر</th>' +
+      '<th>+5ي</th><th>+10ي</th><th>+20ي</th><th>أقصى ربح</th><th>أقصى هبوط</th></tr></thead>' +
+      '<tbody>' + tbl + '</tbody></table></div>' +
+    (rows.length > 40 ? '<div class="hist-note">تُعرض أحدث 40 من ' + rows.length + '.</div>' : '');
+}
+
 async function loadPerformance() {
   const tbody = document.getElementById('perf-tbody');
   tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text2)">⏳ جاري التحميل...</td></tr>';
