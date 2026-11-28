@@ -2539,8 +2539,10 @@ async function loadOptions(force) {
     return;
   }
   sub.textContent = 'آخر تحديث: ' + (_optSum.updated || '—');
+  // الرسم وحده لا يجلب السلسلة، فكانت الصفحة تعلق على «جاري
+  // تحميل عقود…» للسهم الأول إلى أن تضغط سهماً آخر بيدك.
   if (!_optSym) _optSym = _optSum.list[0].sym;
-  paintOptions();
+  optPick(_optSym);
 }
 
 function _marketOpen() {
