@@ -2678,7 +2678,7 @@ function paintOptions() {
       +   '<span><i>يلزم السهم</i><b>' + (x.need >= 0 ? '+' : '') + x.need.toFixed(1) + '%</b></span>'
       +   '<span><i>تعادل عند</i><b>$' + x.be.toFixed(2) + '</b></span>'
       +   '<span class="' + pc + '"><i>احتمال تقريبي</i><b>' + pb + '</b></span>'
-      +   '<span><i>سبريد</i><b>' + (r.sp != null ? r.sp + '%' : '—') + '</b></span>'
+      +   '<span><i>سبريد</i><b>' + (r.sp != null && r.sp >= 0 ? r.sp + '%' : '—') + '</b></span>'
       + '</div></div>';
   }).join('') + '</div>';
 
