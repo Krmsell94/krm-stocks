@@ -1067,6 +1067,26 @@ body {
 .today-pill.ok  { color:var(--green); border-color:var(--green) }
 .today-pill.bad { color:var(--red);   border-color:var(--red) }
 .today-none { font-size:12px; color:var(--text2); padding:4px 0 }
+
+/* ── الأوبشن ── */
+.opt-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px }
+.opt-card { border:1px solid var(--border); border-radius:12px; background:var(--card-bg); padding:12px 14px }
+.opt-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:2px }
+.opt-sym { font-size:16px; font-weight:700; letter-spacing:.3px }
+.opt-px  { font-size:15px; font-weight:600; color:var(--text2) }
+.opt-exp { font-size:11px; color:var(--text2); margin-bottom:9px }
+.opt-rows { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:12px; align-items:baseline }
+.opt-rows .k { color:var(--text2); white-space:nowrap }
+.opt-rows .v { font-weight:600; text-align:left; direction:ltr }
+.opt-verdict { margin-top:10px; padding-top:9px; border-top:1px solid var(--border);
+               font-size:12px; line-height:1.7 }
+.opt-flag { display:block; margin-top:3px }
+.opt-flag.bad  { color:var(--red) }
+.opt-flag.ok   { color:var(--green) }
+.opt-flag.warn { color:#b45309 }
+.opt-banner { border:1px solid var(--border); border-radius:10px; background:var(--bg2);
+              padding:10px 13px; margin-bottom:13px; font-size:12px; line-height:1.8; color:var(--text2) }
+.opt-banner b { color:var(--text) }
 </style>
 </head>
 <body>
@@ -1177,6 +1197,10 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <span class="tab-icon">⭐</span>
         <span class="tab-label">قائمتي</span>
       </button>
+      <button class="nav-tab" onclick="switchTab('options', this)">
+        <span class="tab-icon">📄</span>
+        <span class="tab-label">الأوبشن</span>
+      </button>
       <button class="nav-tab" onclick="switchTab('performance', this)">
         <span class="tab-icon">📊</span>
         <span class="tab-label">الأداء</span>
@@ -1268,6 +1292,16 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
       <div id="ark-msg"></div>
     </div>
  
+    <!-- ── OPTIONS PAGE ── -->
+    <div id="page-options" class="page">
+      <div class="page-header">
+        <div class="page-title">📄 الأوبشن</div>
+        <span id="opt-sub">جاري التحميل...</span>
+      </div>
+      <div id="opt-note"></div>
+      <div id="opt-wrap"></div>
+    </div>
+
     <!-- ── MY LIST PAGE ── -->
     <div id="page-mylist" class="page">
       <div class="page-header">
@@ -1983,6 +2017,7 @@ function reloadCurrentTab() {
   else if (tab === 'mylist') loadMyList();
   else if (tab === 'performance') { loadPerformance(); loadHistory(); }
   else if (tab === 'portfolio') loadPortfolio();
+  else if (tab === 'options') loadOptions(true);
 }
  
 // ── Tab switch ──
@@ -2001,6 +2036,7 @@ window.switchTab = function(tab, el) {
   else if (tab === 'mylist') loadMyList();
   else if (tab === 'performance') { loadPerformance(); loadHistory(); }
   else if (tab === 'portfolio') loadPortfolio();
+  else if (tab === 'options') loadOptions();
   else if (tab === 'calendar') loadCalendar();
 };
  
@@ -2435,6 +2471,112 @@ async function buildToday(rows, nReady) {
        <div class="today-h"><b>🗓️ ماذا أفعل اليوم</b><span class="d">${d}</span></div>
        ${items.map(i => `<div class="today-row"><span class="ic">${i.ic}</span><span class="tx">${i.tx}</span></div>`).join('')}
      </div>`;
+}
+
+// ════════════════════════════════════════════════════════
+//  صفحة الأوبشن
+//  ────────────────────────────────────────────────────
+//  قائمة مستقلّة تماماً عن الفرص: أسهم كبرى اخترتها أنت، عقودها
+//  عميقة. ولا سطر هنا يتنبّأ باتجاه — كلها أرقام تُقاس قبل الشراء:
+//  كم يكلّفك الدخول، وهل العقد غالٍ على حركة السهم، ومتى الأرباح.
+// ════════════════════════════════════════════════════════
+let _optLoaded = false;
+
+async function loadOptions(force) {
+  const wrap = document.getElementById('opt-wrap');
+  const sub  = document.getElementById('opt-sub');
+  const note = document.getElementById('opt-note');
+  if (!wrap) return;
+  if (_optLoaded && !force) return;
+  wrap.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
+
+  let d;
+  try {
+    await waitForDB();
+    const { getDoc, doc } = window._firestoreOps;
+    const s = await getDoc(doc(window._db, 'meta', 'options'));
+    d = (s && s.exists()) ? (s.data() || {}) : null;
+  } catch (e) {
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>تعذّر تحميل بيانات العقود</div>';
+    return;
+  }
+  _optLoaded = true;
+
+  const rows = (d && Array.isArray(d.list)) ? d.list : [];
+  if (!rows.length) {
+    sub.textContent = '';
+    note.innerHTML  = '';
+    wrap.innerHTML  = '<div class="empty"><div class="empty-icon">📄</div>لم تُسجَّل بيانات عقود بعد — تُكتب مع أول تشغيلة للحارس أثناء السوق</div>';
+    return;
+  }
+
+  sub.textContent = 'آخر تحديث: ' + (d.updated || '—');
+
+  // السبريد وقت الإغلاق جامد ومتباعد، فلا يُقرأ كأنه سيولة
+  const open = (typeof usDayInfo === 'function') ? (() => {
+    const now = new Date();
+    const i = usDayInfo(now);
+    if (i.closed) return false;
+    const p = _parts('America/New_York', now);
+    const m = (+p.hour % 24) * 60 + +p.minute;
+    return m >= 570 && m < i.closeMin;
+  })() : true;
+
+  note.innerHTML = '<div class="opt-banner">'
+    + '<b>كل رقم هنا مقيس، لا متنبَّأ به.</b> الصفحة تقول كم يكلّفك الدخول وهل العقد غالٍ على حركة السهم — ولا تقول إلى أين يتجه.'
+    + (open ? '' : '<br>⚠️ <b>السوق مغلق الآن</b>، وأسعار العرض والطلب وقت الإغلاق متباعدة بطبيعتها — فاقرأ «السبريد» بتحفّظ حتى يفتح السوق.')
+    + '</div>';
+
+  const fmtp = v => (v == null ? '—' : (v >= 0 ? '' : '') + v.toFixed(1) + '%');
+  const cards = rows.map(r => {
+    const flags = [];
+    // ① الأرباح قبل انتهاء العقد — أكبر فخّ في الأوبشن القصير
+    if (r.earn != null && r.dte != null && r.earn <= r.dte) {
+      flags.push(['bad', '⚠️ أرباح بعد ' + r.earn + ' ي — قبل انتهاء العقد. التذبذب ينهار بعد الإعلان ولو صاب اتجاهك.']);
+    } else if (r.earn != null && r.earn <= 14) {
+      flags.push(['warn', '📅 أرباح بعد ' + r.earn + ' يوماً — بعد انتهاء هذا العقد.']);
+    }
+    // ② غلاء العقد: الضمني مقابل الفعلي
+    if (r.iv != null && r.hv != null && r.hv > 0) {
+      const k = r.iv / r.hv;
+      if (k >= 1.25)      flags.push(['bad',  '💰 العقد غالٍ: الضمني أعلى من حركة السهم الفعلية بـ' + Math.round((k - 1) * 100) + '%.']);
+      else if (k <= 0.80) flags.push(['ok',   '🏷️ العقد رخيص: الضمني أقل من حركة السهم الفعلية بـ' + Math.round((1 - k) * 100) + '%.']);
+    }
+    // ③ السبريد — تكلفة الدخول قبل أن يتحرّك شيء
+    if (open && r.spread != null) {
+      if (r.spread > 8)      flags.push(['bad',  '↔️ سبريد واسع ' + r.spread + '% — تدخل خاسراً هذا القدر.']);
+      else if (r.spread > 4) flags.push(['warn', '↔️ سبريد ' + r.spread + '% — محسوس.']);
+    }
+    if (!flags.length) flags.push(['ok', '✅ لا تحذير: التسعير قريب من حركة السهم، ولا أرباح قبل الانتهاء.']);
+
+    const mv = (r.move != null && r.spot) ? ('±' + r.move.toFixed(1) + '%  ($' + (r.spot * r.move / 100).toFixed(2) + ')') : '—';
+    return '<div class="opt-card">'
+      + '<div class="opt-top"><span class="opt-sym">' + r.sym + '</span>'
+      +   '<span class="opt-px">$' + Number(r.spot).toFixed(2) + '</span></div>'
+      + '<div class="opt-exp">انتهاء ' + (r.exp || '—') + ' · بعد ' + (r.dte != null ? r.dte + ' يوم' : '—')
+      +   ' · سترايك ' + (r.strike != null ? r.strike : '—') + '</div>'
+      + '<div class="opt-rows">'
+      +   '<span class="k">الحركة المسعّرة</span><span class="v">' + mv + '</span>'
+      +   '<span class="k">ضمني / فعلي</span><span class="v">' + fmtp(r.iv) + ' / ' + fmtp(r.hv) + '</span>'
+      +   '<span class="k">السبريد</span><span class="v">' + (r.spread != null ? r.spread + '%' : '—') + (open ? '' : ' <span style="font-size:9px">إغلاق</span>') + '</span>'
+      +   '<span class="k">عقود مفتوحة</span><span class="v">' + (r.oi != null ? Number(r.oi).toLocaleString('en-US') : '—') + '</span>'
+      + '</div>'
+      + '<div class="opt-verdict">'
+      +   flags.map(f => '<span class="opt-flag ' + f[0] + '">' + f[1] + '</span>').join('')
+      + '</div></div>';
+  });
+
+  // ما يحتاج انتباهاً أولاً
+  const score = r => {
+    let s = 0;
+    if (r.earn != null && r.dte != null && r.earn <= r.dte) s -= 100;
+    if (r.iv != null && r.hv != null && r.hv > 0) s -= Math.abs(r.iv / r.hv - 1) * 50;
+    return s;
+  };
+  const order = rows.map((r, i) => [score(r), i]).sort((a, b) => a[0] - b[0]);
+  wrap.innerHTML = '<div class="opt-grid">' + order.map(o => cards[o[1]]).join('') + '</div>'
+    + ((d.failed && d.failed.length)
+        ? '<div class="hist-note">تعذّرت قراءة: ' + d.failed.join('، ') + '</div>' : '');
 }
 
 function paintForasLead(rows, nReady) {
