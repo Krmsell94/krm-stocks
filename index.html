@@ -1107,6 +1107,40 @@ body {
 .opt-row-b .bad b { color:var(--red) }
 .opt-foot { font-size:11px; color:var(--text2); line-height:1.9; margin-top:14px;
             border-top:1px solid var(--border); padding-top:10px }
+
+/* ── عقود اليوم ── */
+.td-h { display:flex; align-items:baseline; gap:9px; flex-wrap:wrap; margin:2px 0 10px }
+.td-h b { font-size:15px }
+.td-h span { font-size:11px; color:var(--text2) }
+.td-none { border:1px dashed var(--border); border-radius:12px; padding:16px 15px;
+           font-size:13px; color:var(--text2); line-height:1.8; margin-bottom:16px }
+.td-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
+           gap:12px; margin-bottom:18px }
+.td-card { border:1px solid var(--border); border-radius:13px; background:var(--card-bg); overflow:hidden }
+.td-card.warn { border-color:#b45309 }
+.td-top { display:flex; align-items:center; justify-content:space-between; gap:8px;
+          padding:11px 14px; border-bottom:1px solid var(--border) }
+.td-sym { font-size:17px; font-weight:700; letter-spacing:.3px }
+.td-dir { font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px }
+.td-dir.up { background:var(--green); color:#fff }
+.td-dir.dn { background:var(--red);   color:#fff }
+.td-body { padding:11px 14px }
+.td-why { font-size:12px; line-height:1.85; color:var(--text2); margin-bottom:10px }
+.td-why b { color:var(--text) }
+.td-con { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+          background:var(--bg2); border-radius:9px; padding:8px 11px; margin-bottom:10px }
+.td-con .k { font-size:14px; font-weight:700; direction:ltr }
+.td-con .v { font-size:15px; font-weight:700 }
+.td-plan { display:grid; grid-template-columns:1fr 1fr; gap:7px 10px; font-size:12px }
+.td-plan span { display:flex; flex-direction:column; gap:1px }
+.td-plan i { font-style:normal; font-size:10px; color:var(--text2) }
+.td-plan b { font-size:13px; direction:ltr; text-align:right }
+.td-plan .ok  b { color:var(--green) }
+.td-plan .bad b { color:var(--red) }
+.td-rule { margin-top:10px; padding-top:9px; border-top:1px solid var(--border);
+           font-size:11px; color:var(--text2); line-height:1.85 }
+.td-rule b { color:var(--text) }
+.td-flag { display:block; font-size:11px; color:#b45309; margin-top:5px }
 </style>
 </head>
 <body>
@@ -1318,6 +1352,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <div class="page-title">📄 الأوبشن</div>
         <span id="opt-sub">جاري التحميل...</span>
       </div>
+      <div id="opt-today"></div>
       <div id="opt-note"></div>
       <div id="opt-wrap"></div>
     </div>
@@ -2518,10 +2553,86 @@ function _ncdf(z) {
   return z > 0 ? 1 - p : p;
 }
 
+// ── عقود اليوم ──
+// ثلاث طبقات مختلفة الثقة، ومكتوبٌ ذلك في البطاقة نفسها: الكلفة
+// وقواعد الخروج مقيستان، والسبب الفني لم يُثبت بعد.
+let _todayOpt = null;
+
+async function loadTodayOptions() {
+  const el = document.getElementById('opt-today');
+  if (!el) return;
+  try {
+    await waitForDB();
+    const { getDoc, doc } = window._firestoreOps;
+    const s = await getDoc(doc(window._db, 'meta', 'today_options'));
+    _todayOpt = (s && s.exists()) ? (s.data() || {}) : null;
+  } catch (e) { _todayOpt = null; }
+  paintTodayOptions();
+}
+
+function paintTodayOptions() {
+  const el = document.getElementById('opt-today');
+  if (!el) return;
+  const d = _todayOpt;
+  if (!d) { el.innerHTML = ''; return; }
+  const picks = Array.isArray(d.picks) ? d.picks : [];
+
+  let html = '<div class="td-h"><b>🗓️ عقود اليوم</b>'
+    + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
+    + (d.updated ? ' · ' + d.updated : '') + '</span></div>';
+
+  if (!picks.length) {
+    html += '<div class="td-none">لا مرشّح اليوم.<br>'
+      + 'هذا ليس خللاً: الفلتر يستبعد مَن عنده أرباح قبل الانتهاء، ومَن عقوده أغلى من حركته، '
+      + 'ومَن سبريده واسع، ومَن لا وضع واضح له على الشارت. '
+      + '<b>الانتظار قرار، وأغلب الأيام لا تستحق صفقة.</b></div>';
+    el.innerHTML = html;
+    return;
+  }
+
+  html += '<div class="td-list">' + picks.map(p => {
+    const up = p.side === 'c';
+    return '<div class="td-card' + (p.eligible ? '' : ' warn') + '">'
+      + '<div class="td-top"><span class="td-sym">' + p.sym + '  <span style="font-size:13px;font-weight:600;color:var(--text2)">$' + Number(p.spot).toFixed(2) + '</span></span>'
+      +   '<span class="td-dir ' + (up ? 'up' : 'dn') + '">' + (up ? '↑ صاعد' : '↓ هابط') + ' · ' + p.setup + '</span></div>'
+      + '<div class="td-body">'
+      +   '<div class="td-why"><b>السبب:</b> ' + p.why + '</div>'
+      +   (p.eligible
+            ? '<div class="td-why" style="color:var(--green)">✅ الكلفة في صالحك: السهم يتحرّك أكثر مما يُسعّر (نسبة ' + p.ratio + ').</div>'
+            : '<div class="td-flag">⚠️ الثمن ضدّك اليوم (نسبة ' + p.ratio + ') — يحتاج سبباً أقوى.</div>')
+      +   '<div class="td-con"><span class="k">' + p.strike + ' ' + (up ? 'CALL' : 'PUT') + ' · ' + p.exp + '</span>'
+      +     '<span class="v">$' + Number(p.cost).toLocaleString('en-US') + '</span></div>'
+      +   '<div class="td-plan">'
+      +     '<span><i>أمر محدّد عند</i><b>$' + Number(p.prem).toFixed(2) + '</b></span>'
+      +     '<span><i>يلزم السهم</i><b>' + (p.need >= 0 ? '+' : '') + p.need + '%</b></span>'
+      +     '<span class="ok"><i>الهدف (+' + p.target_pct + '%)</i><b>$' + p.target + '</b></span>'
+      +     '<span class="bad"><i>الوقف على السهم</i><b>$' + p.stop + ' (' + p.stop_pct + '%)</b></span>'
+      +     (p.prem_loss != null
+            ? '<span class="bad"><i>عنده يخسر العقد</i><b>~' + p.prem_loss + '%</b></span>' : '')
+      +     '<span><i>سبريد</i><b>' + (p.spread != null && p.spread >= 0 ? p.spread + '%' : '—') + '</b></span>'
+      +   '</div>'
+      +   '<div class="td-rule">'
+      +     '<b>الخروج — مقيس على ٤٠٧٧ ملاحظة:</b><br>'
+      +     '• بِع عند <b>لمس</b> الهدف، لا عند الإغلاق — اللمس يحدث ضعف ما يحدث الإغلاق فوقه.<br>'
+      +     '• إن كان <b>الخميس سالباً فاخرج الخميس</b> — واحد من خمسة فقط يعود يوم الجمعة، والعقد يصفّر.'
+      +   '</div>'
+      + '</div></div>';
+  }).join('') + '</div>';
+
+  html += '<div class="opt-foot" style="margin-top:0">'
+    + '<b>ثقة كل طبقة مختلفة، وهذا مقصود:</b> الكلفة وقواعد الخروج مقيستان بأرقام. '
+    + 'أما <b>السبب الفني فلم يُثبت بعد</b> — هو نقطة بداية لفحصك على الشارت، لا إشارة. '
+    + 'والقرار قرارك.'
+    + '</div>';
+
+  el.innerHTML = html;
+}
+
 async function loadOptions(force) {
   const wrap = document.getElementById('opt-wrap');
   const sub  = document.getElementById('opt-sub');
   if (!wrap) return;
+  loadTodayOptions();
   if (_optSum && !force) { paintOptions(); return; }
   wrap.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
   try {
