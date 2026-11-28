@@ -2559,7 +2559,9 @@ async function loadOptions(force) {
       +   '<span class="k">الحركة المسعّرة</span><span class="v">' + mv + '</span>'
       +   '<span class="k">ضمني / فعلي</span><span class="v">' + fmtp(r.iv) + ' / ' + fmtp(r.hv) + '</span>'
       +   '<span class="k">السبريد</span><span class="v">' + (r.spread != null ? r.spread + '%' : '—') + (open ? '' : ' <span style="font-size:9px">إغلاق</span>') + '</span>'
-      +   '<span class="k">عقود مفتوحة</span><span class="v">' + (r.oi != null ? Number(r.oi).toLocaleString('en-US') : '—') + '</span>'
+      // صفرٌ في العقود المفتوحة لسهم بحجم QQQ ليس انعدام سيولة، بل
+      // رقم لم تُحدّثه ياهو بعد للانتهاء الجديد. عرضه صفراً يكذب.
+      +   '<span class="k">عقود مفتوحة</span><span class="v" title="' + (r.oi ? '' : 'لم تُحدَّث بعد لهذا الانتهاء') + '">' + (r.oi ? Number(r.oi).toLocaleString('en-US') : '—') + '</span>'
       + '</div>'
       + '<div class="opt-verdict">'
       +   flags.map(f => '<span class="opt-flag ' + f[0] + '">' + f[1] + '</span>').join('')
