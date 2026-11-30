@@ -1952,6 +1952,14 @@ function _ksa(stamp, withDate) {
   return withDate === false ? t : (p.day + '-' + p.month + ' · ' + t);
 }
 
+// بعض الطوابع تاريخٌ بلا ساعة (آخر تشغيل للفارز مثلاً). وصفُ تاريخٍ
+// مجرّد بأنه «بتوقيت الرياض» لغوٌ، فلا تُلصق اللاحقة إلا على وقت.
+function _ksaFull(stamp) {
+  if (!stamp) return '—';
+  const s = _ksa(stamp);
+  return /\d:\d/.test(s) ? s + ' بتوقيت الرياض' : s;
+}
+
 function _ageText(mins) {
   if (mins == null) return '—';
   if (mins < 1)  return 'الآن';
@@ -2061,7 +2069,7 @@ function paintMarket(d, updated) {
       ? ' <span style="color:var(--text2)">(المؤشر نفسه لم يصل، فالقراءة من مركّب ثماني شركات — اتجاه تقريبي لا رقم تاسي)</span>'
       : '';
     V.innerHTML = `<span class="tag ${cl}">جو تاسي: ${st}</span>${msg}${synthNote}` +
-                  (updated ? ` <span style="color:var(--text2);font-size:12px">· ${_ksa(updated)} بتوقيت الرياض</span>` : '');
+                  (updated ? ` <span style="color:var(--text2);font-size:12px">· ${_ksaFull(updated)}</span>` : '');
     return;
   }
   const iwm = d['AMEX:IWM'], iwc = d['AMEX:IWC'], vx = d['CBOE:VIX'];
@@ -2075,7 +2083,7 @@ function paintMarket(d, updated) {
     st='إيجابي'; cl='up'; msg='الأسهم الصغيرة والمتناهية الصغر فوق متوسطات 50 و200 والخوف هادئ. الجو مناسب لصيد القيعان.';
   }
   V.innerHTML = `<span class="tag ${cl}">جو الأسهم الصغيرة: ${st}</span>${msg}` +
-                (updated ? ` <span style="color:var(--text2);font-size:12px">· ${_ksa(updated)} بتوقيت الرياض</span>` : '');
+                (updated ? ` <span style="color:var(--text2);font-size:12px">· ${_ksaFull(updated)}</span>` : '');
 }
  
 async function loadMarket() {
@@ -2738,7 +2746,7 @@ function paintTodayOptions() {
 
   let html = '<div class="td-h"><b>🗓️ عقود اليوم</b>'
     + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
-    + (d.updated ? ' · ' + _ksa(d.updated) + ' بتوقيت الرياض' : '') + '</span></div>';
+    + (d.updated ? ' · ' + _ksaFull(d.updated) : '') + '</span></div>';
 
   if (!picks.length) {
     html += '<div class="td-none">لا مرشّح اليوم.<br>'
@@ -2855,7 +2863,7 @@ function paintOptLog() {
     + '• يُسجَّل العقد <b>أول ظهوره فقط</b>، بسعره تلك اللحظة — لا بسعرٍ لاحق أفضل.<br>'
     + '• «أعلى بلغها» يوم الظهور <b>عيّنة كل عشر دقائق</b>، لأن المحرّك لا يرى ما بين الدورتين. '
     + 'أما الأيام التالية فقمّتها كاملة.<br>'
-    + '• الهدف والوقف يُقاسان على <b>السهم</b>، كما في البطاقة.'
+    + '• الهدف والوقف يُقاسان على <b>السهم</b>، كما في البطاقة. والأوقات بتوقيت الرياض.'
     + '</div></div>';
   el.innerHTML = h;
 }
@@ -2879,7 +2887,7 @@ async function loadOptions(force) {
     wrap.innerHTML = '<div class="empty"><div class="empty-icon">📄</div>لم تُسجَّل بيانات بعد — تُكتب مع أول تشغيلة للحارس</div>';
     return;
   }
-  sub.textContent = 'آخر تحديث: ' + _ksa(_optSum.updated) + ' بتوقيت الرياض';
+  sub.textContent = 'آخر تحديث: ' + _ksaFull(_optSum.updated);
   try { paintFresh(); } catch (e) {}
   // الرسم وحده لا يجلب السلسلة، فكانت الصفحة تعلق على «جاري
   // تحميل عقود…» للسهم الأول إلى أن تضغط سهماً آخر بيدك.
@@ -3344,7 +3352,7 @@ async function loadMeta() {
     const metaDoc = await getDoc(doc(window._db, 'meta', collName));
     const d = metaDoc.data();
     document.getElementById('lastUpdate').textContent =
-      d?.lastRun ? 'آخر تحديث: ' + _ksa(d.lastRun) + ' بتوقيت الرياض' : '';
+      d?.lastRun ? 'آخر تحديث: ' + _ksaFull(d.lastRun) : '';
   } catch {}
 }
  
