@@ -1,0 +1,99 @@
+name: Market Engine
+
+# محرّك السوق — يحدّث العقود كل عشر دقائق أثناء الجلسة الأمريكية.
+#
+# لماذا حلقة بدل جدولة؟ لأن جدولة GitHub المجانية لا تُسلّم: يوم
+# الاثنين ٣٠ نوفمبر أسقطت خمس عشرة فتحة من خمس عشرة. فبدل أن نطلب
+# منها خمس عشرة ركلة في اليوم ونأمل، نطلب منها ركلة واحدة تصل —
+# وبعدها تبقى التشغيلة حيّة وتحدّث نفسها بنفسها حتى الإغلاق.
+#
+# والركلات أدناه متعددة وفي دقائق غير مستديرة عمداً: الطابور يزدحم
+# عند :00 و :30، ويكفي أن تنجو واحدة من الثماني.
+#
+# المستودع عام، فدقائق التشغيل مجانية بلا حدّ. ولا سرّ هنا: المحرّك
+# لا يقرأ محفظة أحد ولا يرسل إشعاراً، ويكتب بالمفتاح المدمج الذي
+# يمنحه GitHub لكل تشغيلة.
+
+on:
+  schedule:
+    - cron: '26 14 * * 1-5'    # 14:30 فتح نيويورك
+    - cron: '41 14 * * 1-5'
+    - cron: '58 14 * * 1-5'
+    - cron: '17 15 * * 1-5'
+    - cron: '39 15 * * 1-5'
+    - cron: '12 16 * * 1-5'
+    - cron: '47 17 * * 1-5'
+    - cron: '23 19 * * 1-5'    # حامية الذيل: تلتقط ما بعد انتهاء الحلقة الأولى
+  workflow_dispatch:
+
+# ركلة واحدة تعمل، والبقية تنتظر دورها. وما ينتظر يصير تتابعاً لا
+# ازدواجاً: حين تنتهي الأولى عند حدّ الساعات الستّ، تبدأ التالية
+# وتكمل حتى الإغلاق.
+concurrency:
+  group: market-engine
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install --quiet yfinance pandas numpy
+
+      - name: Refresh until the close
+        env:
+          OUT_DIR: .pub
+          EVERY: 600                      # عشر دقائق بين دورة وأخرى
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+
+          # فرع البيانات في مستودع صغير منفصل، تاريخه commit واحد
+          # يُعاد كتابته كل دورة — فلا ينتفخ المستودع ولا تُبنى
+          # صفحات الموقع من كل تحديث.
+          rm -rf .pub && mkdir .pub
+          git -C .pub init -q
+          git -C .pub config user.name  "krm-engine"
+          git -C .pub config user.email "engine@users.noreply.github.com"
+          git -C .pub remote add origin \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -C .pub checkout -q -b data
+
+          # ينتهي عند إغلاق نيويورك، أو عند حدّ الوظيفة — أيّهما أقرب
+          CLOSE=$(date -u -d 'today 21:05' +%s)
+          LIMIT=$(( $(date -u +%s) + 325*60 ))
+          END=$(( CLOSE < LIMIT ? CLOSE : LIMIT ))
+          echo "⏱️  حتى $(date -u -d "@$END" '+%H:%M UTC')"
+
+          n=0
+          while [ "$(date -u +%s)" -lt "$END" ]; do
+            n=$((n+1))
+            echo "──────── دورة $n · $(date -u '+%H:%M UTC') ────────"
+            python engine.py || echo "⚠️  فشلت الدورة — نكمل"
+
+            git -C .pub add -A
+            if git -C .pub diff --cached --quiet; then
+              echo "   لا جديد"
+            else
+              MSG="data $(date -u '+%F %H:%M UTC')"
+              git -C .pub commit -q --amend -m "$MSG" \
+                || git -C .pub commit -q -m "$MSG"
+              git -C .pub push -q -f origin data && echo "   ⬆️  دُفعت"
+            fi
+
+            LEFT=$(( END - $(date -u +%s) ))
+            [ "$LEFT" -le 90 ] && break
+            if [ "$LEFT" -lt "$EVERY" ]; then sleep "$LEFT"; else sleep "$EVERY"; fi
+          done
+          echo "✅ $n دورة"
