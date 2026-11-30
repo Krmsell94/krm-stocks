@@ -1141,6 +1141,26 @@ body {
            font-size:11px; color:var(--text2); line-height:1.85 }
 .td-rule b { color:var(--text) }
 .td-flag { display:block; font-size:11px; color:#b45309; margin-top:5px }
+
+/* ── عمر البيانات ── */
+.freshbar { display:flex; gap:7px; flex-wrap:wrap; align-items:center;
+            padding:6px 14px 8px; font-size:11px; color:var(--text2) }
+.freshbar .f { display:inline-flex; align-items:center; gap:5px;
+               border:1px solid var(--border); border-radius:20px; padding:2px 10px;
+               background:var(--bg2) }
+.freshbar .f b { font-weight:600; color:var(--text) }
+.freshbar .f.old  { border-color:#b45309; color:#b45309 }
+.freshbar .f.old b { color:#b45309 }
+.freshbar .f.stale { border-color:var(--red); color:var(--red) }
+.freshbar .f.stale b { color:var(--red) }
+
+/* ── سلّم العقود: إبراز ما يُقرَّر به ── */
+.opt-row.atm { border-color:var(--text); box-shadow:0 0 0 1px var(--text) inset }
+.opt-dist { font-size:10px; color:var(--text2); font-weight:600 }
+.opt-bar { height:4px; border-radius:3px; background:var(--bg2); overflow:hidden; margin-top:9px }
+.opt-bar i { display:block; height:100%; background:var(--text2) }
+.opt-bar i.ok  { background:var(--green) }
+.opt-bar i.bad { background:var(--red) }
 </style>
 </head>
 <body>
@@ -1291,6 +1311,9 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <div class="sess" id="sess"><b id="sessT">—</b><span id="sessC"></span></div>
         <div class="clk"><span class="city">نيويورك</span><b id="ckN" dir="ltr">--:--:--</b><span class="dt" id="ckNd"></span></div>
       </div>
+      <!-- عمر البيانات: جدولة GitHub تتأخّر أحياناً وتُسقط تشغيلات،
+           فبدل أن تخمّن طزاجة السعر، تقرأ عمره مكتوباً. -->
+      <div class="freshbar" id="freshbar"></div>
       <section class="mkt" id="mkt">
         <div class="mkt-h"><b>حالة السوق</b><span class="mkt-v" id="mktV">جاري التحميل...</span></div>
         <div class="mkt-g" id="mktG"></div>
@@ -1866,6 +1889,67 @@ function marketTick() {
   } catch (e) { /* الساعات ليست حرجة */ }
 }
  
+// ════════════════════════════════════════════════════════
+//  عمر البيانات
+//  ────────────────────────────────────────────────────
+//  الحارس يُفترض أن يعمل كل نصف ساعة، لكن جدولة GitHub تتأخّر
+//  وتُسقط تشغيلات (حصل يوم ٣٠ نوفمبر: لم تعمل ولا تشغيلة مجدولة).
+//  فبدل وعدٍ لا يُضمن، نعرض العمر صريحاً — ونصبغه إذا تقادم.
+// ════════════════════════════════════════════════════════
+function _ageMin(stamp) {
+  if (!stamp) return null;
+  // الصيغة: 2026-11-30 15:45 UTC
+  const m = String(stamp).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return null;
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const mins = Math.round((Date.now() - t) / 60000);
+  return (mins >= 0 && mins < 60 * 24 * 14) ? mins : null;
+}
+
+function _ageText(mins) {
+  if (mins == null) return '—';
+  if (mins < 1)  return 'الآن';
+  if (mins < 60) return 'قبل ' + mins + ' دقيقة';
+  const h = Math.floor(mins / 60), r = mins % 60;
+  if (h < 24) return 'قبل ' + h + ' ساعة' + (r ? ' و' + r + ' د' : '');
+  return 'قبل ' + Math.floor(h / 24) + ' يوم';
+}
+
+function paintFresh() {
+  const el = document.getElementById('freshbar');
+  if (!el) return;
+  const open = (typeof usDayInfo === 'function') ? (() => {
+    try {
+      const now = new Date(), i = usDayInfo(now);
+      if (i.closed) return false;
+      const p = _parts('America/New_York', now);
+      const m = (+p.hour % 24) * 60 + +p.minute;
+      return m >= 570 && m < i.closeMin;
+    } catch (e) { return false; }
+  })() : false;
+
+  const items = [];
+  const price = _priceMap && (_priceMap.guard_updated || _priceMap.updated);
+  const pm = _ageMin(price);
+  // الحدّ يتشدّد أثناء السوق: ساعة خارجه عادية، وأثناءه تقادم
+  const cls = m => (m == null) ? '' : (open ? (m > 90 ? ' stale' : (m > 45 ? ' old' : ''))
+                                            : (m > 60 * 20 ? ' old' : ''));
+  items.push('<span class="f' + cls(pm) + '">💵 الأسعار <b>' + _ageText(pm) + '</b></span>');
+
+  if (_optSum && _optSum.updated) {
+    const om = _ageMin(_optSum.updated);
+    items.push('<span class="f' + cls(om) + '">📄 العقود <b>' + _ageText(om) + '</b></span>');
+  }
+  if (_todayOpt && _todayOpt.updated) {
+    const tm = _ageMin(_todayOpt.updated);
+    items.push('<span class="f' + cls(tm) + '">🗓️ عقود اليوم <b>' + _ageText(tm) + '</b></span>');
+  }
+  items.push('<span style="font-size:10px">'
+    + (open ? 'السوق مفتوح · التحديث كل نصف ساعة تقريباً، وأسعار ياهو متأخرة ~١٥ دقيقة'
+            : 'السوق مغلق · الأرقام من آخر إغلاق') + '</span>');
+  el.innerHTML = items.join('');
+}
+
 function paintMarket(d, updated) {
   const g = document.getElementById('mktG');
   g.innerHTML = '';
@@ -2367,6 +2451,7 @@ async function loadPrices(force) {
   } catch (e) {
     _priceMap = _priceMap || {};
   }
+  try { paintFresh(); } catch (e) {}
   return _priceMap;
 }
 
@@ -2568,6 +2653,7 @@ async function loadTodayOptions() {
     _todayOpt = (s && s.exists()) ? (s.data() || {}) : null;
   } catch (e) { _todayOpt = null; }
   paintTodayOptions();
+  try { paintFresh(); } catch (e) {}
 }
 
 function paintTodayOptions() {
@@ -2650,6 +2736,7 @@ async function loadOptions(force) {
     return;
   }
   sub.textContent = 'آخر تحديث: ' + (_optSum.updated || '—');
+  try { paintFresh(); } catch (e) {}
   // الرسم وحده لا يجلب السلسلة، فكانت الصفحة تعلق على «جاري
   // تحميل عقود…» للسهم الأول إلى أن تضغط سهماً آخر بيدك.
   if (!_optSym) _optSym = _optSum.list[0].sym;
@@ -2776,21 +2863,31 @@ function paintOptions() {
     wrap.innerHTML = html; return;
   }
 
+  // أقرب سترايك للسعر: يُعلَّم، فهو مرجع العين في السلّم
+  let atmK = null, atmD = 1e9;
+  pick.forEach(r => { const d = Math.abs(r.k - spot); if (d < atmD) { atmD = d; atmK = r.k; } });
+
   html += '<div class="opt-list">' + cards.map(x => {
     const r = x.r;
     const money = (_optDir === 'c' ? r.k <= spot : r.k >= spot);
     const pb = x.prob == null ? '—' : Math.round(x.prob) + '%';
     const pc = x.prob == null ? '' : (x.prob >= 45 ? 'ok' : (x.prob < 22 ? 'bad' : ''));
-    return '<div class="opt-row">'
+    const dist = ((r.k - spot) / spot * 100);
+    return '<div class="opt-row' + (r.k === atmK ? ' atm' : '') + '">'
       + '<div class="opt-row-h"><span class="t">' + r.k + ' ' + (_optDir === 'c' ? 'CALL' : 'PUT')
+      +   ' <span class="opt-dist">' + (dist >= 0 ? '+' : '') + dist.toFixed(1) + '%</span>'
       +   (money ? ' <span class="opt-tagi">داخل السعر</span>' : '') + '</span>'
       +   '<span class="c">$' + Math.round(x.cost).toLocaleString('en-US') + '</span></div>'
       + '<div class="opt-row-b">'
+      +   '<span class="' + pc + '"><i>احتمال تقريبي</i><b>' + pb + '</b></span>'
       +   '<span><i>يلزم السهم</i><b>' + (x.need >= 0 ? '+' : '') + x.need.toFixed(1) + '%</b></span>'
       +   '<span><i>تعادل عند</i><b>$' + x.be.toFixed(2) + '</b></span>'
-      +   '<span class="' + pc + '"><i>احتمال تقريبي</i><b>' + pb + '</b></span>'
       +   '<span><i>سبريد</i><b>' + (r.sp != null && r.sp >= 0 ? r.sp + '%' : '—') + '</b></span>'
-      + '</div></div>';
+      + '</div>'
+      + (x.prob == null ? ''
+         : '<div class="opt-bar"><i class="' + pc + '" style="width:'
+           + Math.max(2, Math.min(100, x.prob)).toFixed(0) + '%"></i></div>')
+      + '</div>';
   }).join('') + '</div>';
 
   html += '<div class="opt-foot">'
@@ -4165,6 +4262,7 @@ setInterval(() => {
 // شريط السوق: الساعات تعمل فوراً، والمؤشرات تنتظر Firebase
 marketTick();
 setInterval(marketTick, 1000);
+setInterval(() => { try { paintFresh(); } catch (e) {} }, 30000);
  
 // ════════════════════════════════════════════════════════════════
 //  قائمتي — متابعة شخصية لكل مستخدم
