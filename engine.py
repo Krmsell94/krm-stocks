@@ -124,11 +124,15 @@ def _chain_rows(ch, spot, exp, dte):
                 oi = int(r.get("openInterest") or 0)
             except (TypeError, ValueError):
                 oi = 0
-            rows.append({
-                "e": exp, "d": dte, "s": side, "k": round(k, 2),
-                "m": round(m, 2), "sp": _spread_pct(r.get("bid"), r.get("ask")),
-                "iv": iv, "oi": oi,
-            })
+            # العرض والطلب وآخر تنفيذ، كلٌّ على حدة. المنتصف سعرٌ لا
+            # يُنفَّذ عنده أحد: تشتري بالعرض وتبيع بالطلب، فقياس
+            # الربح بالمنتصف يجمّل الطرفين معاً. وآخر تنفيذ صادق
+            # حين يكون طازجاً، وكاذب على عقدٍ نائم — ولذلك يُحفظ
+            # عمره معه لا وحده.
+            for row in _chain_rows_one(r, side, exp, dte):
+                row["k"] = round(k, 2)
+                row["iv"], row["oi"] = iv, oi
+                rows.append(row)
     return rows
 
 
@@ -458,9 +462,13 @@ LOG_MAX = 400
 def _load_log():
     try:
         with open(os.path.join(OUT_DIR, "log.json"), encoding="utf-8") as f:
-            return json.load(f).get("rows") or []
+            rows = json.load(f).get("rows") or []
     except Exception:
         return []
+    # صفوف ما قبل حساب العرض/الطلب قيست بمنتصف السعر، فأرقامها
+    # أحسن من الواقع بنقاط. خلطها بما بعدها يفسد الوسيط ويعطي
+    # بعد شهرين جواباً أجمل من الحقيقة — وحذفها أصدق من بقائها.
+    return [r for r in rows if r.get("ask0") is not None]
 
 
 def _chain_map(sym, exp):
@@ -479,14 +487,52 @@ def _chain_map(sym, exp):
         if df is None or df.empty or "strike" not in df:
             continue
         for _, r in df.iterrows():
-            m = _mid(r.get("bid"), r.get("ask"))
-            if m is None:
-                continue
             try:
-                out[(side, round(float(r["strike"]), 2))] = round(m, 2)
+                k = round(float(r["strike"]), 2)
             except (TypeError, ValueError):
                 continue
+            for row in _chain_rows_one(r, side, exp, 0):
+                row["k"] = k
+                out[(side, k)] = row
     return out
+
+
+def _chain_rows_one(r, side, exp, dte):
+    """صفّ واحد بصيغة السلسلة — يُعيد قائمة فارغة إن لم يصلح."""
+    m = _mid(r.get("bid"), r.get("ask"))
+    if m is None or m <= 0.01:
+        return []
+
+    def _f(x):
+        try:
+            v = float(x)
+            return round(v, 2) if np.isfinite(v) and v > 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    row = {"e": exp, "d": dte, "s": side, "m": round(m, 2),
+           "sp": _spread_pct(r.get("bid"), r.get("ask")),
+           "b": _f(r.get("bid")), "a": _f(r.get("ask")), "l": _f(r.get("lastPrice"))}
+    try:
+        ts = pd.Timestamp(r.get("lastTradeDate"))
+        if pd.notna(ts):
+            if ts.tz is None:
+                ts = ts.tz_localize("UTC")
+            mins = (pd.Timestamp.now(tz="UTC") - ts).total_seconds() / 60
+            if 0 <= mins < 60 * 24 * 30:
+                row["lmin"] = int(mins)
+    except Exception:
+        pass
+    return [row]
+
+
+def _find_row(chains, extra, sym, exp, side, strike):
+    """صفّ العقد من السلسلة الحيّة، وإلا من سلسلة مجلوبة خصيصاً."""
+    for c in chains.get(sym, []):
+        if c.get("e") == exp and c.get("s") == side \
+                and abs(float(c.get("k", 0)) - float(strike)) < 0.01:
+            return c
+    return (extra.get((sym, exp)) or {}).get((side, round(float(strike), 2)))
 
 
 def track(picks, recs, chains):
@@ -499,9 +545,16 @@ def track(picks, recs, chains):
     # ① كل مرشّح جديد يُسجَّل بسعره ساعةَ ظهر، لا بسعرٍ لاحق
     fresh = 0
     for p in picks:
-        rid = f"{today}:{p['sym']}:{p['side']}:{p['strike']}:{p['exp']}"
+        # فكرة واحدة لكل سهم في اليوم: السترايك يتحرّك مع السعر،
+        # فكان السهم الواحد يفتح ثلاثة صفوف في ساعة، فينتفخ العدد
+        # ويميل الوسيط لمن تكرّر. أول سترايك يُسجَّل، وما بعده
+        # اختلافُ لحظةٍ لا فكرةٌ جديدة.
+        rid = f"{today}:{p['sym']}:{p['side']}"
         if rid in by_id:
             continue
+        c = _find_row(chains, {}, p["sym"], p["exp"], p["side"], p["strike"]) or {}
+        ask0 = c.get("a") or p["prem"]
+        bid0 = c.get("b") or p["prem"]
         row = {
             "id": rid, "day": str(today), "seen": stamp,
             "sym": p["sym"], "side": p["side"], "strike": p["strike"],
@@ -509,9 +562,14 @@ def track(picks, recs, chains):
             "spot0": p["spot"], "prem0": p["prem"], "cost0": p.get("cost"),
             "ratio0": p.get("ratio"), "eligible0": p.get("eligible"),
             "target": p.get("target"), "stop": p.get("stop"), "need": p.get("need"),
+            # ما تدفعه فعلاً، وما تقبضه فعلاً — لا منتصفٌ بينهما
+            "ask0": ask0, "spread0": c.get("sp"),
+            "last0": c.get("l"), "lmin0": c.get("lmin"),
+            "bid": bid0, "peak_bid": bid0, "peak_at": stamp,
+            "last": c.get("l"), "peak_last": c.get("l"),
             "spot": p["spot"], "prem": p["prem"],
             "peak_spot": p["spot"], "dip_spot": p["spot"],
-            "peak_prem": p["prem"], "peak_at": stamp,
+            "peak_prem": p["prem"],
             "hit_target": False, "hit_stop": False, "closed": False, "n": 0,
         }
         rows.append(row)
@@ -571,26 +629,32 @@ def track(picks, recs, chains):
             if st and up >= float(st):
                 r["hit_stop"] = True
 
-        # العلاوة: من السلسلة الحيّة إن وُجدت، وإلا من سلسلة مجلوبة
-        prem = None
-        for c in chains.get(r["sym"], []):
-            if c.get("e") == r["exp"] and c.get("s") == r["side"] \
-                    and abs(float(c.get("k", 0)) - float(r["strike"])) < 0.01:
-                prem = c.get("m")
-                break
-        if prem is None:
-            prem = extra.get((r["sym"], r["exp"]), {}).get(
-                (r["side"], round(float(r["strike"]), 2)))
-        if prem:
-            prem = float(prem)
-            r["prem"] = round(prem, 2)
-            if prem > float(r.get("peak_prem") or 0):
-                r["peak_prem"], r["peak_at"] = round(prem, 2), stamp
-            if r.get("prem0"):
-                r["best_pct"] = round((float(r["peak_prem"]) / float(r["prem0"]) - 1) * 100, 1)
-                r["now_pct"]  = round((prem / float(r["prem0"]) - 1) * 100, 1)
+        # الربح يُقاس كما يقع: دخلتَ بالعرض، فتخرج بالطلب. والمنتصف
+        # يبقى للعرض فقط، وآخر تنفيذ بجانبه ليُحكم على صدقه بعمره.
+        c = _find_row(chains, extra, r["sym"], r["exp"], r["side"], r["strike"]) or {}
+        if c.get("m"):
+            r["prem"] = c["m"]
+            if float(c["m"]) > float(r.get("peak_prem") or 0):
+                r["peak_prem"] = c["m"]
+        if c.get("b"):
+            bid = float(c["b"])
+            r["bid"] = round(bid, 2)
+            if bid > float(r.get("peak_bid") or 0):
+                r["peak_bid"], r["peak_at"] = round(bid, 2), stamp
+            ask0 = float(r.get("ask0") or 0)
+            if ask0 > 0:
+                r["best_pct"] = round((float(r["peak_bid"]) / ask0 - 1) * 100, 1)
+                r["now_pct"]  = round((bid / ask0 - 1) * 100, 1)
+        if c.get("l"):
+            last = float(c["l"])
+            r["last"], r["lmin"] = round(last, 2), c.get("lmin")
+            if last > float(r.get("peak_last") or 0):
+                r["peak_last"] = round(last, 2)
+            if r.get("last0"):
+                r["best_last_pct"] = round(
+                    (float(r["peak_last"]) / float(r["last0"]) - 1) * 100, 1)
         r["n"] = int(r.get("n") or 0) + 1
-        r["last"] = stamp
+        r["seen_last"] = stamp
 
     rows = rows[-LOG_MAX:]
     done = [r for r in rows if r.get("closed")]
