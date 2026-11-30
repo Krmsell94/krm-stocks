@@ -231,6 +231,16 @@ def _one_option(sym):
     except Exception:
         rec["_tech"] = None
 
+    # مدى اليوم: يحتاجه السجل ليقيس أعلى ما بلغه السهم في الأيام
+    # التالية لظهور الفرصة — وهناك يكون اليوم كلّه بعدها، فالقمة
+    # اليومية قياس تامّ لا عيّنة.
+    try:
+        last = h.dropna(subset=["Close"]).iloc[-1]
+        rec["hi"] = round(float(last["High"]), 2)
+        rec["lo"] = round(float(last["Low"]), 2)
+    except Exception:
+        pass
+
     rec["earn"] = _earn_days(t)
     rec["_chain"] = chain
     return rec
@@ -427,6 +437,175 @@ def pick_today(recs, chains):
     return picks
 
 
+# ════════════════════════════════════════════════════════
+#  السجل — الموقع يحاسب نفسه
+#  ────────────────────────────────────────────────────
+#  كل بطاقة تظهر في «عقود اليوم» تُسجَّل أول ظهورها كما ظهرت:
+#  سعرها وعلاوتها وسببها ووقتها. ثم تُتابَع كل دورة حتى الانتهاء،
+#  فيُحفظ أعلى ما بلغته — علاوةً وسهماً — وهل لمست الهدف أو كسرت
+#  الوقف. لا يُسأل المستخدم شيئاً ولا يُسجّل بيده.
+#
+#  الغاية ليست التباهي بالرابح. الغاية أن يكون الجواب بعد شهرين
+#  محسوباً لا مُستذكَراً: هل كانت هذه البطاقات تستحق الشراء؟
+#
+#  وأمانة القياس: قمّة يوم الظهور **عيّنة** كل عشر دقائق، لأننا
+#  لا نرى ما بين الدورتين. أما الأيام التالية فقمّتها اليومية
+#  كاملة، لأن اليوم كلّه جاء بعد الظهور.
+# ════════════════════════════════════════════════════════
+LOG_MAX = 400
+
+
+def _load_log():
+    try:
+        with open(os.path.join(OUT_DIR, "log.json"), encoding="utf-8") as f:
+            return json.load(f).get("rows") or []
+    except Exception:
+        return []
+
+
+def _chain_map(sym, exp):
+    """أسعار انتهاءٍ بعينه — لمتابعة عقدٍ خرج من دائرة الترشيح.
+
+    يوم الخميس يتدحرّج المحرّك إلى جمعة الأسبوع القادم، فتختفي
+    سلسلة العقد المسجَّل يوم الاثنين. ولولا هذا الطلب لانقطع
+    القياس في آخر يومين — وهما أهمّ يومين في أسلوبه.
+    """
+    try:
+        ch = yf.Ticker(sym).option_chain(exp)
+    except Exception:
+        return {}
+    out = {}
+    for side, df in (("c", ch.calls), ("p", ch.puts)):
+        if df is None or df.empty or "strike" not in df:
+            continue
+        for _, r in df.iterrows():
+            m = _mid(r.get("bid"), r.get("ask"))
+            if m is None:
+                continue
+            try:
+                out[(side, round(float(r["strike"]), 2))] = round(m, 2)
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def track(picks, recs, chains):
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    today = datetime.now(timezone.utc).date()
+    rows  = _load_log()
+    by_id = {r.get("id"): r for r in rows}
+    recof = {r["sym"]: r for r in recs}
+
+    # ① كل مرشّح جديد يُسجَّل بسعره ساعةَ ظهر، لا بسعرٍ لاحق
+    fresh = 0
+    for p in picks:
+        rid = f"{today}:{p['sym']}:{p['side']}:{p['strike']}:{p['exp']}"
+        if rid in by_id:
+            continue
+        row = {
+            "id": rid, "day": str(today), "seen": stamp,
+            "sym": p["sym"], "side": p["side"], "strike": p["strike"],
+            "exp": p["exp"], "setup": p.get("setup"),
+            "spot0": p["spot"], "prem0": p["prem"], "cost0": p.get("cost"),
+            "ratio0": p.get("ratio"), "eligible0": p.get("eligible"),
+            "target": p.get("target"), "stop": p.get("stop"), "need": p.get("need"),
+            "spot": p["spot"], "prem": p["prem"],
+            "peak_spot": p["spot"], "dip_spot": p["spot"],
+            "peak_prem": p["prem"], "peak_at": stamp,
+            "hit_target": False, "hit_stop": False, "closed": False, "n": 0,
+        }
+        rows.append(row)
+        by_id[rid] = row
+        fresh += 1
+
+    # ② ما انتهى يُغلق، وما بقي يُتابَع
+    missing = []
+    for r in rows:
+        if r.get("closed"):
+            continue
+        try:
+            if datetime.strptime(r["exp"], "%Y-%m-%d").date() < today:
+                r["closed"] = True
+                continue
+        except Exception:
+            r["closed"] = True
+            continue
+        if not any(c.get("e") == r["exp"] for c in chains.get(r["sym"], [])):
+            key = (r["sym"], r["exp"])
+            if key not in missing:
+                missing.append(key)
+
+    extra = {k: _chain_map(*k) for k in missing[:8]}
+
+    live = 0
+    for r in rows:
+        if r.get("closed"):
+            continue
+        rec = recof.get(r["sym"])
+        if not rec or rec.get("spot") is None:
+            continue
+        live += 1
+        spot = float(rec["spot"])
+
+        # السهم: عيّنة يوم الظهور، ومدى كامل في الأيام التالية
+        hi, lo = spot, spot
+        if r.get("day") != str(today):
+            hi = max(hi, float(rec.get("hi") or spot))
+            lo = min(lo, float(rec.get("lo") or spot))
+        r["spot"] = round(spot, 2)
+        r["peak_spot"] = round(max(float(r.get("peak_spot") or spot), hi), 2)
+        r["dip_spot"]  = round(min(float(r.get("dip_spot")  or spot), lo), 2)
+
+        # البوت معكوس: هدفه تحت السعر ووقفه فوقه. ولولا التفريق
+        # لعُدّ كل بوت لامساً لوقفه ساعةَ صدق ظنّه.
+        up, dn = r["peak_spot"], r["dip_spot"]
+        tg, st = r.get("target"), r.get("stop")
+        if r["side"] == "c":
+            if tg and up >= float(tg):
+                r["hit_target"] = True
+            if st and dn <= float(st):
+                r["hit_stop"] = True
+        else:
+            if tg and dn <= float(tg):
+                r["hit_target"] = True
+            if st and up >= float(st):
+                r["hit_stop"] = True
+
+        # العلاوة: من السلسلة الحيّة إن وُجدت، وإلا من سلسلة مجلوبة
+        prem = None
+        for c in chains.get(r["sym"], []):
+            if c.get("e") == r["exp"] and c.get("s") == r["side"] \
+                    and abs(float(c.get("k", 0)) - float(r["strike"])) < 0.01:
+                prem = c.get("m")
+                break
+        if prem is None:
+            prem = extra.get((r["sym"], r["exp"]), {}).get(
+                (r["side"], round(float(r["strike"]), 2)))
+        if prem:
+            prem = float(prem)
+            r["prem"] = round(prem, 2)
+            if prem > float(r.get("peak_prem") or 0):
+                r["peak_prem"], r["peak_at"] = round(prem, 2), stamp
+            if r.get("prem0"):
+                r["best_pct"] = round((float(r["peak_prem"]) / float(r["prem0"]) - 1) * 100, 1)
+                r["now_pct"]  = round((prem / float(r["prem0"]) - 1) * 100, 1)
+        r["n"] = int(r.get("n") or 0) + 1
+        r["last"] = stamp
+
+    rows = rows[-LOG_MAX:]
+    done = [r for r in rows if r.get("closed")]
+    won  = [r for r in done if (r.get("best_pct") or 0) >= 50]
+    try:
+        _save("log", {
+            "updated": stamp, "rows": rows,
+            "open": live, "closed": len(done),
+            "won50": len(won),
+        })
+        print(f"  📒 السجل: +{fresh} جديد | {live} مفتوح | {len(done)} منتهٍ")
+    except Exception as e:
+        print(f"  ⚠️  تعذّر حفظ السجل: {str(e)[:60]}")
+
+
 def refresh_options():
     """يحفظ صورة سوق العقود في meta/options ليقرأها الموقع.
 
@@ -462,7 +641,11 @@ def refresh_options():
         print("  ⚠️  لا بيانات عقود")
         return
     try:
-        pick_today(out, chains)
+        picks = pick_today(out, chains)
+        try:
+            track(picks or [], out, chains)
+        except Exception as e:
+            print(f"  ⚠️  السجل فشل ولم يؤثّر على البطاقات: {str(e)[:70]}")
     except Exception as e:
         print(f"  ⚠️  عقود اليوم فشلت: {str(e)[:70]}")
     for r in out:

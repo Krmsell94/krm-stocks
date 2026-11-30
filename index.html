@@ -1116,6 +1116,28 @@ body {
            font-size:13px; color:var(--text2); line-height:1.8; margin-bottom:16px }
 .td-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
            gap:12px; margin-bottom:18px }
+
+/* سجل العقود — ما اقترحه الموقع، وما صار بعده */
+.lg-wrap { border:1px solid var(--border); border-radius:13px; background:var(--card-bg);
+           overflow:hidden; margin-bottom:18px }
+.lg-sum { display:flex; gap:18px; flex-wrap:wrap; padding:11px 14px;
+          border-bottom:1px solid var(--border); font-size:12px; color:var(--text2) }
+.lg-sum b { color:var(--text); font-size:14px }
+.lg-scroll { overflow-x:auto }
+.lg-tbl { width:100%; border-collapse:collapse; font-size:12px; white-space:nowrap }
+.lg-tbl th { text-align:right; font-weight:600; color:var(--text2); font-size:11px;
+             padding:8px 10px; border-bottom:1px solid var(--border) }
+.lg-tbl td { padding:9px 10px; border-bottom:1px solid var(--border) }
+.lg-tbl tr:last-child td { border-bottom:0 }
+.lg-s { font-weight:700; letter-spacing:.3px }
+.lg-k { color:var(--text2); font-size:11px }
+.up { color:#16a34a; font-weight:700 }
+.dn { color:#dc2626; font-weight:700 }
+.lg-tag { font-size:10px; padding:2px 7px; border-radius:20px; border:1px solid var(--border) }
+.lg-tag.t { border-color:#16a34a; color:#16a34a }
+.lg-tag.s { border-color:#dc2626; color:#dc2626 }
+.lg-tag.o { color:var(--text2) }
+.lg-foot { padding:10px 14px; font-size:11px; color:var(--text2); line-height:1.8 }
 .td-card { border:1px solid var(--border); border-radius:13px; background:var(--card-bg); overflow:hidden }
 .td-card.warn { border-color:#b45309 }
 .td-top { display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -1376,6 +1398,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <span id="opt-sub">جاري التحميل...</span>
       </div>
       <div id="opt-today"></div>
+      <div id="opt-log"></div>
       <div id="opt-note"></div>
       <div id="opt-wrap"></div>
     </div>
@@ -2741,11 +2764,85 @@ function paintTodayOptions() {
   el.innerHTML = html;
 }
 
+// ── سجل العقود ──
+// كل بطاقة ظهرت في «عقود اليوم» تُسجَّل تلقائياً بسعرها ساعةَ ظهرت،
+// ثم تُتابَع حتى الانتهاء. فلا يبقى السؤال «هل البطاقات تنفع؟»
+// رأياً، بل رقماً تراه هنا.
+let _optLog = null;
+
+async function loadOptLog() {
+  const el = document.getElementById('opt-log');
+  if (!el) return;
+  try { _optLog = await metaDoc('log'); } catch (e) { _optLog = null; }
+  paintOptLog();
+}
+
+function _side(s) { return s === 'p' ? 'PUT' : 'CALL'; }
+
+function paintOptLog() {
+  const el = document.getElementById('opt-log');
+  if (!el) return;
+  const d = _optLog;
+  const rows = (d && Array.isArray(d.rows)) ? d.rows.slice() : [];
+  if (!rows.length) {
+    el.innerHTML = '<div class="td-none">📒 <b>سجل العقود</b> — لم يُسجَّل شيء بعد.<br>'
+      + 'كل فرصة تظهر أعلاه تُقيَّد هنا تلقائياً بسعرها ساعة ظهورها، '
+      + 'ثم يُقاس أعلى ما تبلغه بعدها حتى الانتهاء.</div>';
+    return;
+  }
+  rows.reverse();
+
+  const withPk = rows.filter(r => r.best_pct != null);
+  const med = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y);
+                     return s[Math.floor(s.length / 2)]; };
+  const m = med(withPk.map(r => r.best_pct));
+  const tgt = rows.filter(r => r.hit_target).length;
+  const stp = rows.filter(r => r.hit_stop).length;
+
+  let h = '<div class="lg-wrap"><div class="lg-sum">'
+    + '<span>سُجّلت <b>' + rows.length + '</b> فرصة</span>'
+    + '<span>لمست الهدف <b class="' + (tgt ? 'up' : '') + '">' + tgt + '</b></span>'
+    + '<span>كسرت الوقف <b class="' + (stp ? 'dn' : '') + '">' + stp + '</b></span>'
+    + (m != null ? '<span>وسيط أعلى ربح <b class="' + (m >= 0 ? 'up' : 'dn') + '">'
+        + (m >= 0 ? '+' : '') + m + '%</b></span>' : '')
+    + '</div><div class="lg-scroll"><table class="lg-tbl"><thead><tr>'
+    + '<th>العقد</th><th>ظهر</th><th>علاوته وقتها</th><th>أعلى بلغها</th>'
+    + '<th>الآن</th><th>الحصيلة</th></tr></thead><tbody>';
+
+  for (const r of rows.slice(0, 60)) {
+    const b = r.best_pct, n = r.now_pct;
+    const tags = (r.hit_target ? '<span class="lg-tag t">لمس الهدف</span> ' : '')
+      + (r.hit_stop ? '<span class="lg-tag s">كسر الوقف</span> ' : '')
+      + (!r.hit_target && !r.hit_stop
+          ? '<span class="lg-tag o">' + (r.closed ? 'انتهى بلا لمس' : 'يُتابَع') + '</span>' : '');
+    h += '<tr>'
+      + '<td><span class="lg-s">' + r.sym + '</span> '
+        + '<span class="lg-k">' + r.strike + ' ' + _side(r.side) + ' · ' + r.exp + '</span></td>'
+      + '<td class="lg-k">' + String(r.seen || '').replace(' UTC', '') + '</td>'
+      + '<td>$' + r.prem0 + ' <span class="lg-k">· السهم ' + r.spot0 + '</span></td>'
+      + '<td>' + (r.peak_prem != null ? '$' + r.peak_prem : '—')
+        + (b != null ? ' <span class="' + (b >= 0 ? 'up' : 'dn') + '">'
+            + (b >= 0 ? '+' : '') + b + '%</span>' : '') + '</td>'
+      + '<td>' + (n != null ? '<span class="' + (n >= 0 ? 'up' : 'dn') + '">'
+            + (n >= 0 ? '+' : '') + n + '%</span>' : '—') + '</td>'
+      + '<td>' + tags + '</td></tr>';
+  }
+
+  h += '</tbody></table></div><div class="lg-foot">'
+    + '• يُسجَّل العقد <b>أول ظهوره فقط</b>، بسعره تلك اللحظة — لا بسعرٍ لاحق أفضل.<br>'
+    + '• «أعلى بلغها» يوم الظهور <b>عيّنة كل عشر دقائق</b>، لأن المحرّك لا يرى ما بين الدورتين. '
+    + 'أما الأيام التالية فقمّتها كاملة.<br>'
+    + '• الهدف والوقف يُقاسان على <b>السهم</b>، كما في البطاقة.'
+    + '</div></div>';
+  el.innerHTML = h;
+}
+
 async function loadOptions(force) {
   const wrap = document.getElementById('opt-wrap');
   const sub  = document.getElementById('opt-sub');
   if (!wrap) return;
   loadTodayOptions();
+  loadOptLog();
   if (_optSum && !force) { paintOptions(); return; }
   wrap.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
   try {
