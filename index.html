@@ -1931,21 +1931,27 @@ function paintFresh() {
   const items = [];
   const price = _priceMap && (_priceMap.guard_updated || _priceMap.updated);
   const pm = _ageMin(price);
-  // الحدّ يتشدّد أثناء السوق: ساعة خارجه عادية، وأثناءه تقادم
-  const cls = m => (m == null) ? '' : (open ? (m > 90 ? ' stale' : (m > 45 ? ' old' : ''))
-                                            : (m > 60 * 20 ? ' old' : ''));
-  items.push('<span class="f' + cls(pm) + '">💵 الأسعار <b>' + _ageText(pm) + '</b></span>');
+  // الحدّ يتشدّد أثناء السوق، ويختلف بحسب وعد كل مصدر: العقود
+  // يحدّثها محرّك كل عشر دقائق فيُحاسَب عليها، والأسعار يحدّثها
+  // الحارس على جدولة GitHub فيُتسامَح معها.
+  const cls = (m, fast) => {
+    if (m == null) return '';
+    if (!open) return m > 60 * 20 ? ' old' : '';
+    const warn = fast ? 25 : 45, bad = fast ? 45 : 90;
+    return m > bad ? ' stale' : (m > warn ? ' old' : '');
+  };
+  items.push('<span class="f' + cls(pm, false) + '">💵 الأسعار <b>' + _ageText(pm) + '</b></span>');
 
   if (_optSum && _optSum.updated) {
     const om = _ageMin(_optSum.updated);
-    items.push('<span class="f' + cls(om) + '">📄 العقود <b>' + _ageText(om) + '</b></span>');
+    items.push('<span class="f' + cls(om, true) + '">📄 العقود <b>' + _ageText(om) + '</b></span>');
   }
   if (_todayOpt && _todayOpt.updated) {
     const tm = _ageMin(_todayOpt.updated);
-    items.push('<span class="f' + cls(tm) + '">🗓️ عقود اليوم <b>' + _ageText(tm) + '</b></span>');
+    items.push('<span class="f' + cls(tm, true) + '">🗓️ عقود اليوم <b>' + _ageText(tm) + '</b></span>');
   }
   items.push('<span style="font-size:10px">'
-    + (open ? 'السوق مفتوح · التحديث كل نصف ساعة تقريباً، وأسعار ياهو متأخرة ~١٥ دقيقة'
+    + (open ? 'السوق مفتوح · العقود كل ١٠ دقائق، والأسعار كل نصف ساعة · أرقام ياهو متأخرة ~١٥ دقيقة'
             : 'السوق مغلق · الأرقام من آخر إغلاق') + '</span>');
   el.innerHTML = items.join('');
 }
@@ -2638,6 +2644,31 @@ function _ncdf(z) {
   return z > 0 ? 1 - p : p;
 }
 
+// ── مصدر بيانات السوق ──
+// العقود انتقلت إلى محرّك في المستودع العام: جدولة GitHub المجانية
+// كانت تُسقط فتحاتها — خمس عشرة من خمس عشرة يوم ٣٠ نوفمبر — فصار
+// المحرّك يبقى حيّاً ويحدّث نفسه كل عشر دقائق ويدفع نتيجته إلى فرع
+// البيانات. نقرأ منه أولاً، وإن تعذّر رجعنا إلى Firestore، فلا
+// ينكسر الموقع إن تعطّل أحد الطرفين.
+const DATA_URL = 'https://raw.githubusercontent.com/Krmsell94/krm-stocks/data/';
+
+async function metaDoc(name) {
+  try {
+    const r = await fetch(DATA_URL + name + '.json?t=' + Math.floor(Date.now() / 60000),
+                          { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && typeof j === 'object') return j;
+    }
+  } catch (e) {}
+  try {
+    await waitForDB();
+    const { getDoc, doc } = window._firestoreOps;
+    const s = await getDoc(doc(window._db, 'meta', name));
+    return (s && s.exists()) ? (s.data() || null) : null;
+  } catch (e) { return null; }
+}
+
 // ── عقود اليوم ──
 // ثلاث طبقات مختلفة الثقة، ومكتوبٌ ذلك في البطاقة نفسها: الكلفة
 // وقواعد الخروج مقيستان، والسبب الفني لم يُثبت بعد.
@@ -2646,12 +2677,8 @@ let _todayOpt = null;
 async function loadTodayOptions() {
   const el = document.getElementById('opt-today');
   if (!el) return;
-  try {
-    await waitForDB();
-    const { getDoc, doc } = window._firestoreOps;
-    const s = await getDoc(doc(window._db, 'meta', 'today_options'));
-    _todayOpt = (s && s.exists()) ? (s.data() || {}) : null;
-  } catch (e) { _todayOpt = null; }
+  try { _todayOpt = await metaDoc('today_options'); }
+  catch (e) { _todayOpt = null; }
   paintTodayOptions();
   try { paintFresh(); } catch (e) {}
 }
@@ -2722,10 +2749,7 @@ async function loadOptions(force) {
   if (_optSum && !force) { paintOptions(); return; }
   wrap.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
   try {
-    await waitForDB();
-    const { getDoc, doc } = window._firestoreOps;
-    const s = await getDoc(doc(window._db, 'meta', 'options'));
-    _optSum = (s && s.exists()) ? (s.data() || {}) : null;
+    _optSum = await metaDoc('options');
   } catch (e) {
     wrap.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>تعذّر تحميل بيانات العقود</div>';
     return;
@@ -2758,11 +2782,8 @@ window.optPick = async function(sym) {
   _optSym = sym; _optExp = null;
   paintOptions();
   if (!_optChain[sym]) {
-    try {
-      const { getDoc, doc } = window._firestoreOps;
-      const s = await getDoc(doc(window._db, 'meta', 'chain_' + sym));
-      _optChain[sym] = (s && s.exists()) ? (s.data() || {}) : { rows: [] };
-    } catch (e) { _optChain[sym] = { rows: [] }; }
+    try { _optChain[sym] = (await metaDoc('chain_' + sym)) || { rows: [] }; }
+    catch (e) { _optChain[sym] = { rows: [] }; }
     if (_optSym === sym) paintOptions();
   }
 };
