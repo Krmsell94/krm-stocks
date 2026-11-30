@@ -68,7 +68,17 @@ jobs:
           git -C .pub config user.email "engine@users.noreply.github.com"
           git -C .pub remote add origin \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git -C .pub checkout -q -b data
+
+          # السجل يعيش في الفرع نفسه، فلا بدّ أن تبدأ كل تشغيلة
+          # ممّا تركته سابقتها. لولا هذا لبدأ المحرّك من فراغ كل
+          # صباح ومُحيت ذاكرته — وهي الشيء الوحيد الذي لا يُعوَّض.
+          if git -C .pub fetch -q --depth=1 origin data 2>/dev/null; then
+            git -C .pub checkout -q -b data FETCH_HEAD
+            echo "📒 حُمّل السجل السابق"
+          else
+            git -C .pub checkout -q -b data
+            echo "📒 سجل جديد"
+          fi
 
           # ينتهي عند إغلاق نيويورك، أو عند حدّ الوظيفة — أيّهما أقرب
           CLOSE=$(date -u -d 'today 21:05' +%s)
