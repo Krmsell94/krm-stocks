@@ -1929,6 +1929,29 @@ function _ageMin(stamp) {
   return (mins >= 0 && mins < 60 * 24 * 14) ? mins : null;
 }
 
+// ── الطوابع بتوقيت الرياض ──
+// المحرّك والحارس يكتبان بـ UTC لأنهما يعملان على خادمٍ لا مكان له،
+// وهو الصواب في التخزين. لكن القارئ في الرياض، فلا معنى لأن يطرح
+// ثلاث ساعات في رأسه كلما نظر إلى ساعة التحديث.
+const _KSA_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Riyadh', day: '2-digit', month: '2-digit',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+});
+
+function _ksa(stamp, withDate) {
+  if (!stamp) return '—';
+  const m = String(stamp).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return String(stamp);
+  const p = {};
+  try {
+    _KSA_FMT.formatToParts(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])))
+            .forEach(x => p[x.type] = x.value);
+  } catch (e) { return String(stamp); }
+  if (!p.hour) return String(stamp);
+  const t = p.hour + ':' + p.minute;
+  return withDate === false ? t : (p.day + '-' + p.month + ' · ' + t);
+}
+
 function _ageText(mins) {
   if (mins == null) return '—';
   if (mins < 1)  return 'الآن';
@@ -2038,7 +2061,7 @@ function paintMarket(d, updated) {
       ? ' <span style="color:var(--text2)">(المؤشر نفسه لم يصل، فالقراءة من مركّب ثماني شركات — اتجاه تقريبي لا رقم تاسي)</span>'
       : '';
     V.innerHTML = `<span class="tag ${cl}">جو تاسي: ${st}</span>${msg}${synthNote}` +
-                  (updated ? ` <span style="color:var(--text2);font-size:12px">· ${updated}</span>` : '');
+                  (updated ? ` <span style="color:var(--text2);font-size:12px">· ${_ksa(updated)} بتوقيت الرياض</span>` : '');
     return;
   }
   const iwm = d['AMEX:IWM'], iwc = d['AMEX:IWC'], vx = d['CBOE:VIX'];
@@ -2052,7 +2075,7 @@ function paintMarket(d, updated) {
     st='إيجابي'; cl='up'; msg='الأسهم الصغيرة والمتناهية الصغر فوق متوسطات 50 و200 والخوف هادئ. الجو مناسب لصيد القيعان.';
   }
   V.innerHTML = `<span class="tag ${cl}">جو الأسهم الصغيرة: ${st}</span>${msg}` +
-                (updated ? ` <span style="color:var(--text2);font-size:12px">· ${updated}</span>` : '');
+                (updated ? ` <span style="color:var(--text2);font-size:12px">· ${_ksa(updated)} بتوقيت الرياض</span>` : '');
 }
  
 async function loadMarket() {
@@ -2715,7 +2738,7 @@ function paintTodayOptions() {
 
   let html = '<div class="td-h"><b>🗓️ عقود اليوم</b>'
     + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
-    + (d.updated ? ' · ' + d.updated : '') + '</span></div>';
+    + (d.updated ? ' · ' + _ksa(d.updated) + ' بتوقيت الرياض' : '') + '</span></div>';
 
   if (!picks.length) {
     html += '<div class="td-none">لا مرشّح اليوم.<br>'
@@ -2818,7 +2841,7 @@ function paintOptLog() {
     h += '<tr>'
       + '<td><span class="lg-s">' + r.sym + '</span> '
         + '<span class="lg-k">' + r.strike + ' ' + _side(r.side) + ' · ' + r.exp + '</span></td>'
-      + '<td class="lg-k">' + String(r.seen || '').replace(' UTC', '') + '</td>'
+      + '<td class="lg-k">' + _ksa(r.seen) + '</td>'
       + '<td>$' + r.prem0 + ' <span class="lg-k">· السهم ' + r.spot0 + '</span></td>'
       + '<td>' + (r.peak_prem != null ? '$' + r.peak_prem : '—')
         + (b != null ? ' <span class="' + (b >= 0 ? 'up' : 'dn') + '">'
@@ -2856,7 +2879,7 @@ async function loadOptions(force) {
     wrap.innerHTML = '<div class="empty"><div class="empty-icon">📄</div>لم تُسجَّل بيانات بعد — تُكتب مع أول تشغيلة للحارس</div>';
     return;
   }
-  sub.textContent = 'آخر تحديث: ' + (_optSum.updated || '—');
+  sub.textContent = 'آخر تحديث: ' + _ksa(_optSum.updated) + ' بتوقيت الرياض';
   try { paintFresh(); } catch (e) {}
   // الرسم وحده لا يجلب السلسلة، فكانت الصفحة تعلق على «جاري
   // تحميل عقود…» للسهم الأول إلى أن تضغط سهماً آخر بيدك.
@@ -3320,7 +3343,8 @@ async function loadMeta() {
     const collName = _currentMarket === 'sa' ? 'suggestions_sa' : 'suggestions_us';
     const metaDoc = await getDoc(doc(window._db, 'meta', collName));
     const d = metaDoc.data();
-    document.getElementById('lastUpdate').textContent = d?.lastRun ? 'آخر تحديث: ' + d.lastRun : '';
+    document.getElementById('lastUpdate').textContent =
+      d?.lastRun ? 'آخر تحديث: ' + _ksa(d.lastRun) + ' بتوقيت الرياض' : '';
   } catch {}
 }
  
