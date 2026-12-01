@@ -1117,6 +1117,21 @@ body {
 .td-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
            gap:12px; margin-bottom:18px }
 
+/* سطر الاستمرارية: يفصل «ظهر ثانيةً» عن «إشارة جديدة» */
+.td-since { font-size:11px; color:var(--text2); background:var(--bg);
+            border:1px solid var(--border); border-radius:8px;
+            padding:6px 9px; margin-bottom:9px; line-height:1.7 }
+.td-since b { color:var(--text) }
+
+/* ظهر اليوم ثم خرج من الترتيب */
+.td-drop { border:1px dashed var(--border); border-radius:12px; padding:12px 14px;
+           margin-bottom:18px; font-size:12px; line-height:1.8 }
+.td-drop b { font-size:13px }
+.td-drop span { display:block; color:var(--text2); font-size:11px; margin-top:3px }
+.td-drop-list { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px }
+.td-chip { border:1px solid var(--border); border-radius:20px; padding:4px 11px;
+           font-size:11px; white-space:nowrap }
+
 /* سجل العقود — ما اقترحه الموقع، وما صار بعده */
 .lg-wrap { border:1px solid var(--border); border-radius:13px; background:var(--card-bg);
            overflow:hidden; margin-bottom:18px }
@@ -2737,6 +2752,26 @@ async function loadTodayOptions() {
   try { paintFresh(); } catch (e) {}
 }
 
+// البطاقات ثلاث كحدّ أقصى ومرتّبة بالكلفة، فيسقط الرابع من
+// الترتيب وإن كان وضعه قائماً. وبلا هذين السطرين يبدو الاختفاء
+// فشلاً والظهور إشارةً جديدة — وليس أيّهما صحيحاً.
+function _logRow(sym, side) {
+  const rows = (_optLog && Array.isArray(_optLog.rows)) ? _optLog.rows : [];
+  const today = new Date().toISOString().slice(0, 10);
+  return rows.find(r => r.sym === sym && r.side === side && r.day === today) || null;
+}
+
+function _sinceLine(r) {
+  if (!r) return '';
+  const n = r.now_pct, b = r.best_pct;
+  const cls = v => v == null ? '' : (v >= 0 ? 'up' : 'dn');
+  const num = v => (v >= 0 ? '+' : '') + v + '%';
+  return '<div class="td-since">↻ ليست إشارة جديدة — <b>ظهر أول مرة ' + _ksa(r.seen) + '</b>'
+    + (n != null ? ' · ومنذها <span class="' + cls(n) + '">' + num(n) + '</span>' : '')
+    + (b != null && b !== n ? ' · أعلى ما بلغ <span class="' + cls(b) + '">' + num(b) + '</span>' : '')
+    + '</div>';
+}
+
 function paintTodayOptions() {
   const el = document.getElementById('opt-today');
   if (!el) return;
@@ -2759,10 +2794,12 @@ function paintTodayOptions() {
 
   html += '<div class="td-list">' + picks.map(p => {
     const up = p.side === 'c';
+    const lg = _logRow(p.sym, p.side);
     return '<div class="td-card' + (p.eligible ? '' : ' warn') + '">'
       + '<div class="td-top"><span class="td-sym">' + p.sym + '  <span style="font-size:13px;font-weight:600;color:var(--text2)">$' + Number(p.spot).toFixed(2) + '</span></span>'
       +   '<span class="td-dir ' + (up ? 'up' : 'dn') + '">' + (up ? '↑ صاعد' : '↓ هابط') + ' · ' + p.setup + '</span></div>'
       + '<div class="td-body">'
+      +   _sinceLine(lg)
       +   '<div class="td-why"><b>السبب:</b> ' + p.why + '</div>'
       +   (p.eligible
             ? '<div class="td-why" style="color:var(--green)">✅ الكلفة في صالحك: السهم يتحرّك أكثر مما يُسعّر (نسبة ' + p.ratio + ').</div>'
@@ -2792,7 +2829,29 @@ function paintTodayOptions() {
     + 'والقرار قرارك.'
     + '</div>';
 
+  html += _droppedLine(picks);
   el.innerHTML = html;
+}
+
+// ظهر اليوم ثم خرج من الترتيب: حيٌّ يُتابَع، لا ملغى. والفرق بينهما
+// هو ما أوقع الالتباس — سقوطٌ من المرتبة الثالثة قُرئ انهياراً.
+function _droppedLine(picks) {
+  const rows = (_optLog && Array.isArray(_optLog.rows)) ? _optLog.rows : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const shown = new Set(picks.map(p => p.sym + p.side));
+  const out = rows.filter(r => r.day === today && !shown.has(r.sym + r.side) && !r.closed);
+  if (!out.length) return '';
+  return '<div class="td-drop"><b>↩︎ ظهر اليوم ثم خرج من الترتيب</b>'
+    + '<span>البطاقات ثلاث كحدّ أقصى، فيسقط الرابع وإن بقي وضعه قائماً. '
+    + 'الخروج من الترتيب ليس فشلاً، والسجل يتابعه كما هو.</span>'
+    + '<div class="td-drop-list">'
+    + out.map(r => {
+        const n = r.now_pct;
+        return '<span class="td-chip">' + r.sym + ' ' + r.strike + ' ' + _side(r.side)
+          + (n != null ? ' · <b class="' + (n >= 0 ? 'up' : 'dn') + '">'
+              + (n >= 0 ? '+' : '') + n + '%</b>' : '') + '</span>';
+      }).join('')
+    + '</div></div>';
 }
 
 // ── سجل العقود ──
@@ -2806,6 +2865,8 @@ async function loadOptLog() {
   if (!el) return;
   try { _optLog = await metaDoc('log'); } catch (e) { _optLog = null; }
   paintOptLog();
+  // البطاقات تُرسم قبل وصول السجل، فتُعاد الآن ومعها سطر الاستمرارية
+  try { paintTodayOptions(); } catch (e) {}
 }
 
 function _side(s) { return s === 'p' ? 'PUT' : 'CALL'; }
