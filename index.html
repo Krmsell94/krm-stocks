@@ -2518,13 +2518,28 @@ let _priceMap = null;
 
 async function loadPrices(force) {
   if (_priceMap && !force) return _priceMap;
+  // محدّث الأسعار في المستودع العام أولاً — جدولته تُسلّم. وإن
+  // تعذّر، فـFirestore كما كان، فلا ينكسر شيء إن تعطّل أحدهما.
+  let fresh = null;
   try {
-    await waitForDB();
-    const { getDoc, doc } = window._firestoreOps;
-    const s = await getDoc(doc(window._db, 'meta', 'prices'));
-    _priceMap = (s && s.exists()) ? (s.data() || {}) : {};
-  } catch (e) {
-    _priceMap = _priceMap || {};
+    const r = await fetch(PRICES_URL + 'prices.json?t=' + Math.floor(Date.now() / 60000),
+                          { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.updated) fresh = j;
+    }
+  } catch (e) {}
+  if (fresh) {
+    _priceMap = fresh;
+  } else {
+    try {
+      await waitForDB();
+      const { getDoc, doc } = window._firestoreOps;
+      const s = await getDoc(doc(window._db, 'meta', 'prices'));
+      _priceMap = (s && s.exists()) ? (s.data() || {}) : {};
+    } catch (e) {
+      _priceMap = _priceMap || {};
+    }
   }
   try { paintFresh(); } catch (e) {}
   return _priceMap;
@@ -2720,6 +2735,8 @@ function _ncdf(z) {
 // البيانات. نقرأ منه أولاً، وإن تعذّر رجعنا إلى Firestore، فلا
 // ينكسر الموقع إن تعطّل أحد الطرفين.
 const DATA_URL = 'https://raw.githubusercontent.com/Krmsell94/krm-stocks/data/';
+// الأسعار على فرعها الخاص، فلا يدفع عملٌ فوق عمل الآخر
+const PRICES_URL = 'https://raw.githubusercontent.com/Krmsell94/krm-stocks/prices/';
 
 async function metaDoc(name) {
   try {
