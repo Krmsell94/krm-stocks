@@ -1,0 +1,97 @@
+name: Market Prices
+
+# محدّث الأسعار — منفصل عن محرّك العقود عمداً.
+#
+# مجموعة تزامن خاصة به، وملفّ بايثون خاص به، وملفّ مخرجات خاص
+# به. فلو تعطّل أو تأخّر أو امتلأ، لا تتأثّر العقود بشيء: هي في
+# تشغيلة أخرى لا تنتظره ولا يكتب فوقها.
+#
+# والدورة هنا أبطأ (كل ربع ساعة) لأن الأسعار ألف رمز لا سبعة
+# وعشرين، ولأن «محفظتي» لا تحتاج دقّة العشر دقائق التي تحتاجها
+# بطاقة عقدٍ ينتهي بعد يومين.
+
+on:
+  schedule:
+    - cron: '33 14 * * 1-5'
+    - cron: '51 14 * * 1-5'
+    - cron: '9 15 * * 1-5'
+    - cron: '28 15 * * 1-5'
+    - cron: '52 16 * * 1-5'
+    - cron: '36 18 * * 1-5'
+    - cron: '19 20 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: market-prices        # غير مجموعة العقود — لا يحجب أحدهما الآخر
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install --quiet yfinance pandas numpy
+
+      - name: Refresh until the close
+        env:
+          OUT_DIR: .pub
+          EVERY: 900                       # ربع ساعة
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+
+          rm -rf .pub && mkdir .pub
+          git -C .pub init -q
+          git -C .pub config user.name  "krm-prices"
+          git -C .pub config user.email "prices@users.noreply.github.com"
+          git -C .pub remote add origin \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          # فرعٌ خاص بالأسعار، لا فرع العقود. العملان يدفعان
+          # بالقوة، فلو تشاركا فرعاً لمحا أحدهما دفعة الآخر متى
+          # تزامنا — وقد طُلب صراحةً ألّا تتأثّر العقود بشيء.
+          # فلا تلامس بينهما أصلاً: فرعان منفصلان.
+          if git -C .pub fetch -q --depth=1 origin prices 2>/dev/null; then
+            git -C .pub checkout -q -b prices FETCH_HEAD
+          else
+            git -C .pub checkout -q -b prices
+          fi
+
+          CLOSE=$(date -u -d 'today 21:05' +%s)
+          LIMIT=$(( $(date -u +%s) + 325*60 ))
+          END=$(( CLOSE < LIMIT ? CLOSE : LIMIT ))
+          echo "⏱️  حتى $(date -u -d "@$END" '+%H:%M UTC')"
+
+          n=0
+          while [ "$(date -u +%s)" -lt "$END" ]; do
+            n=$((n+1))
+            echo "──────── دورة $n · $(date -u '+%H:%M UTC') ────────"
+
+            python prices.py || echo "⚠️  فشلت الدورة — نكمل"
+
+            git -C .pub add -A
+            if git -C .pub diff --cached --quiet; then
+              echo "   لا جديد"
+            else
+              MSG="prices $(date -u '+%F %H:%M UTC')"
+              git -C .pub commit -q --amend -m "$MSG" \
+                || git -C .pub commit -q -m "$MSG"
+              git -C .pub push -q -f origin prices && echo "   ⬆️  دُفعت"
+            fi
+
+            LEFT=$(( END - $(date -u +%s) ))
+            [ "$LEFT" -le 120 ] && break
+            if [ "$LEFT" -lt "$EVERY" ]; then sleep "$LEFT"; else sleep "$EVERY"; fi
+          done
+          echo "✅ $n دورة"
