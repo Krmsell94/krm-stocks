@@ -16,7 +16,8 @@ KRM Stocks — محرّك السوق
 import json
 import math
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -32,6 +33,90 @@ OPTION_SYMBOLS = [
     "FSLR", "AAPL", "INTU", "MSFT", "LLY", "GOOG", "SCCO", "DIS", "PANW",
     "AMD", "ARM", "SBUX", "MSTR", "NKE", "UBER", "BBY", "LEN", "AVGO",
 ]
+
+
+# ── هل السوق مفتوح فعلاً؟ ──
+# قبل الفتح يسحب صانعو السوق أوامرهم، فتتّسع الفجوة بين العرض
+# والطلب بلا معنى: سبريد TSLA يقفز من 1.5% إلى 6%، وآخر تنفيذ
+# يصير عمره ستّ عشرة ساعة. سعرٌ معروض ولا أحد عنده ليس سعراً،
+# والتسجيل عنده يلوّث القياس ويغري بدخولٍ لا يُنفَّذ.
+#
+# والتوقيت بمنطقة نيويورك لا بإزاحة ثابتة، لأن الفتح ينتقل بين
+# 14:30 و13:30 بتوقيت UTC مع التوقيت الصيفي.
+_NY = ZoneInfo("America/New_York")
+
+
+def _easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    n = h + l - 7 * m + 114
+    return date(y, n // 31, (n % 31) + 1)
+
+
+def _nth_dow(y, mo, dow, n):
+    d = date(y, mo, 1)
+    d += timedelta(days=(dow - d.weekday()) % 7)
+    return d + timedelta(weeks=n - 1)
+
+
+def _last_dow(y, mo, dow):
+    d = date(y, mo + 1, 1) - timedelta(days=1) if mo < 12 else date(y, 12, 31)
+    return d - timedelta(days=(d.weekday() - dow) % 7)
+
+
+def _observed(d):
+    """السبت يُرحَّل للجمعة قبله، والأحد للاثنين بعده."""
+    if d.weekday() == 5:
+        return d - timedelta(days=1)
+    if d.weekday() == 6:
+        return d + timedelta(days=1)
+    return d
+
+
+def _holidays(y):
+    out = {_nth_dow(y, 1, 0, 3), _nth_dow(y, 2, 0, 3), _last_dow(y, 5, 0),
+           _nth_dow(y, 9, 0, 1), _nth_dow(y, 11, 3, 4),
+           _easter(y) - timedelta(days=2)}
+    # رأس السنة إن وقع سبتاً لا يُرحَّل إلى ٣١ ديسمبر — السوق يعمل
+    ny = date(y, 1, 1)
+    out.add(ny if ny.weekday() != 5 else ny)
+    for d in (date(y, 6, 19), date(y, 7, 4), date(y, 12, 25)):
+        out.add(_observed(d))
+    return {d for d in out if d.weekday() < 5}
+
+
+def _half_days(y):
+    out = {_nth_dow(y, 11, 3, 4) + timedelta(days=1)}        # جمعة الشكر
+    for d in (date(y, 7, 3), date(y, 12, 24)):
+        if d.weekday() < 5:
+            out.add(d)
+    return out
+
+
+def market_open(when=None):
+    """هل بورصة نيويورك مفتوحة في هذه اللحظة؟"""
+    t = (when or datetime.now(timezone.utc)).astimezone(_NY)
+    d = t.date()
+    if d.weekday() > 4 or d in _holidays(d.year):
+        return False
+    close = time(13, 0) if d in _half_days(d.year) else time(16, 0)
+    return time(9, 30) <= t.time() < close
+
+
+def _stamp_in_session(s):
+    """هل هذا الطابع (…UTC) واقعٌ داخل جلسة تداول؟"""
+    try:
+        m = str(s).split(" UTC")[0]
+        return market_open(datetime.strptime(m, "%Y-%m-%d %H:%M")
+                           .replace(tzinfo=timezone.utc))
+    except Exception:
+        return False
 
 
 def _save(name, payload):
@@ -468,7 +553,10 @@ def _load_log():
     # صفوف ما قبل حساب العرض/الطلب قيست بمنتصف السعر، فأرقامها
     # أحسن من الواقع بنقاط. خلطها بما بعدها يفسد الوسيط ويعطي
     # بعد شهرين جواباً أجمل من الحقيقة — وحذفها أصدق من بقائها.
-    return [r for r in rows if r.get("ask0") is not None]
+    #
+    # وكذلك ما سُجّل والسوق مغلق: سعره معروضٌ ولا أحد عنده.
+    return [r for r in rows
+            if r.get("ask0") is not None and _stamp_in_session(r.get("seen"))]
 
 
 def _chain_map(sym, exp):
@@ -726,6 +814,14 @@ def refresh_options():
 def main():
     t0 = datetime.now(timezone.utc)
     print(f"⚙️  محرّك السوق — {t0:%Y-%m-%d %H:%M UTC}")
+
+    # خارج الجلسة لا نلمس شيئاً: تبقى أرقام آخر إغلاق كما هي،
+    # وهو أصدق من تحديثها بعروضٍ لا تُنفَّذ.
+    if not market_open(t0):
+        ny = t0.astimezone(_NY)
+        print(f"   ⏸️  السوق مغلق ({ny:%a %H:%M} نيويورك) — لا ترشيح ولا تسجيل")
+        return
+
     refresh_options()
     _save("heartbeat", {
         "updated": t0.strftime("%Y-%m-%d %H:%M UTC"),
