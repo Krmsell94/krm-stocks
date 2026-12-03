@@ -1181,6 +1181,8 @@ body {
 .td-plan b { font-size:13px; direction:ltr; text-align:right }
 .td-plan .ok  b { color:var(--green) }
 .td-plan .bad b { color:var(--red) }
+.td-plan .warn b { color:#b45309 }
+.td-plan u { text-decoration:none; font-size:10px; color:var(--text2); direction:ltr; text-align:right }
 .td-rule { margin-top:10px; padding-top:9px; border-top:1px solid var(--border);
            font-size:11px; color:var(--text2); line-height:1.85 }
 .td-rule b { color:var(--text) }
@@ -2786,9 +2788,31 @@ function _logRow(sym, side) {
   return rows.find(r => r.sym === sym && r.side === side && r.day === today) || null;
 }
 
+// الصافي أولاً متى وُجد. ونسبةُ ما قبل العمولة تبقى مكتوبةً
+// بجانبه لا بدلاً منه، ليُرى حجم ما يأخذه الوسيط لا ليُنسى.
+function _net(r, key) {
+  const nk = key === 'best' ? r.best_net : r.now_net;
+  return nk != null ? nk : (key === 'best' ? r.best_pct : r.now_pct);
+}
+
+// عمولة الدورة على هذا العقد بعينه. لا تغيّر الترشيح ولا تحجب
+// بطاقة — لكن عقداً بـ$39 تأخذ عمولته ١٢٪ قبل أن يتحرّك السهم،
+// وعقداً بـ$1000 تأخذ منه نصف نقطة. والرقم مكتوب لتراه قبل
+// الأمر لا بعد التنفيذ.
+const FEE_SIDE = 2.2885;
+
+function _feeCell(p) {
+  const px = p.ask != null ? p.ask : p.prem;
+  if (px == null || !(Number(px) > 0)) return '';
+  const w = (FEE_SIDE * 2) / (Number(px) * 100) * 100;
+  const cls = w >= 8 ? ' class="bad"' : (w >= 4 ? ' class="warn"' : '');
+  return '<span' + cls + '><i>العمولة (دورة)</i><b>' + w.toFixed(1) + '%</b>'
+       + '<u>$' + (FEE_SIDE * 2).toFixed(2) + '</u></span>';
+}
+
 function _sinceLine(r) {
   if (!r) return '';
-  const n = r.now_pct, b = r.best_pct;
+  const n = _net(r, 'now'), b = _net(r, 'best');
   const cls = v => v == null ? '' : (v >= 0 ? 'up' : 'dn');
   const num = v => (v >= 0 ? '+' : '') + v + '%';
   return '<div class="td-since">↻ ليست إشارة جديدة — <b>ظهر أول مرة ' + _ksa(r.seen) + '</b>'
@@ -2895,6 +2919,7 @@ function paintTodayOptions() {
       +     (p.prem_loss != null
             ? '<span class="bad"><i>عنده يخسر العقد</i><b>~' + p.prem_loss + '%</b></span>' : '')
       +     '<span><i>سبريد</i><b>' + (p.spread != null && p.spread >= 0 ? p.spread + '%' : '—') + '</b></span>'
+      +     _feeCell(p)
       +   '</div>'
       +   _priceAge(d.updated, p)
       +   '<div class="td-rule">'
@@ -2953,6 +2978,32 @@ async function loadOptLog() {
 
 function _side(s) { return s === 'p' ? 'PUT' : 'CALL'; }
 
+// ── الزمن حتى القمّة ──
+// أربح صفقاتك الفعلية كانت خروجاً بعد ٥ دقائق وبعد ساعة ونصف،
+// وكل عقد بلغ قمّةً ولم يُغلق أعادها. فالسؤال العملي ليس «كم
+// بلغ» بل «بعد كم بلغ» — وهذا العمود جوابه من أرقامك لا من رأي.
+function _mins(stamp) {
+  if (!stamp) return null;
+  const m = String(stamp).replace(' UTC', '').split(/[- :]/);
+  if (m.length < 5) return null;
+  return Date.UTC(+m[0], +m[1] - 1, +m[2], +m[3], +m[4]) / 60000;
+}
+
+function _toPeak(r) {
+  const a = _mins(r.seen), b = _mins(r.peak_at);
+  if (a == null || b == null) return null;
+  const d = Math.round(b - a);
+  return d >= 0 ? d : null;
+}
+
+function _dur(d) {
+  if (d == null) return '—';
+  if (d < 60) return d + ' د';
+  const h = Math.floor(d / 60), mm = d % 60;
+  if (h < 24) return h + ' س' + (mm ? ' ' + mm + ' د' : '');
+  return Math.floor(h / 24) + ' ي ' + (h % 24) + ' س';
+}
+
 function paintOptLog() {
   const el = document.getElementById('opt-log');
   if (!el) return;
@@ -2969,7 +3020,13 @@ function paintOptLog() {
   const withPk = rows.filter(r => r.best_pct != null);
   const med = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y);
                      return s[Math.floor(s.length / 2)]; };
-  const m = med(withPk.map(r => r.best_pct));
+  const m  = med(withPk.map(r => _net(r, 'best')));     // بعد العمولة
+  const mg = med(withPk.map(r => r.best_pct));          // قبلها
+  const fee = withPk.find(r => r.fee != null);
+  // وسيط الزمن حتى القمّة، ولا يُحسب إلا من صفٍّ ربح فعلاً: صفرُ
+  // عقدٍ لم يرتفع لحظةً ليس «قمّةً بلغها فوراً» بل عدم ارتفاع.
+  const pk = med(rows.map(r => (_net(r, 'best') > 0 ? _toPeak(r) : null))
+                     .filter(v => v != null));
   const tgt = rows.filter(r => r.hit_target).length;
   const stp = rows.filter(r => r.hit_stop).length;
 
@@ -2977,17 +3034,23 @@ function paintOptLog() {
     + '<span>سُجّلت <b>' + rows.length + '</b> فرصة</span>'
     + '<span>لمست الهدف <b class="' + (tgt ? 'up' : '') + '">' + tgt + '</b></span>'
     + '<span>كسرت الوقف <b class="' + (stp ? 'dn' : '') + '">' + stp + '</b></span>'
-    + (m != null ? '<span>وسيط أعلى ربح <b class="' + (m >= 0 ? 'up' : 'dn') + '">'
-        + (m >= 0 ? '+' : '') + m + '%</b></span>' : '')
+    + (m != null ? '<span>وسيط أعلى ربح <i>صافي</i> <b class="' + (m >= 0 ? 'up' : 'dn') + '">'
+        + (m >= 0 ? '+' : '') + m + '%</b>'
+        + (mg != null && mg !== m ? '<u>قبل العمولة ' + (mg >= 0 ? '+' : '') + mg + '%</u>' : '')
+        + '</span>' : '')
+    + (fee ? '<span>العمولة <b>$' + (fee.fee * 2).toFixed(2) + '</b><u>للدورة · عقد واحد</u></span>' : '')
+    + (pk != null ? '<span>وسيط الزمن حتى القمّة <b>' + _dur(pk) + '</b>'
+        + '<u>بعدها تعود — فهذه نافذة الخروج</u></span>' : '')
     + '</div><div class="lg-scroll"><table class="lg-tbl"><thead><tr>'
-    + '<th>العقد</th><th>ظهر</th><th>تدفع (عرض)</th><th>أعلى خروج (طلب)</th>'
-    + '<th>الآن</th><th>آخر تنفيذ</th><th>الحصيلة</th></tr></thead><tbody>';
+    + '<th>العقد</th><th>ظهر</th><th>تدفع (عرض)</th><th>أعلى خروج صافي</th>'
+    + '<th>بعد كم</th><th>الآن</th><th>آخر تنفيذ</th><th>الحصيلة</th></tr></thead><tbody>';
 
   const pc = v => '<span class="' + (v >= 0 ? 'up' : 'dn') + '">'
                 + (v >= 0 ? '+' : '') + v + '%</span>';
 
   for (const r of rows.slice(0, 60)) {
-    const b = r.best_pct, n = r.now_pct, bl = r.best_last_pct;
+    const b = _net(r, 'best'), n = _net(r, 'now'), bl = r.best_last_pct;
+    const bg = r.best_pct;   // نفس الرقم قبل العمولة، للمقارنة
     const tags = (r.hit_target ? '<span class="lg-tag t">لمس الهدف</span> ' : '')
       + (r.hit_stop ? '<span class="lg-tag s">كسر الوقف</span> ' : '')
       + (!r.hit_target && !r.hit_stop
@@ -3003,7 +3066,11 @@ function paintOptLog() {
         + '<span class="lg-k">' + (r.spread0 != null ? ' · سبريد ' + r.spread0 + '%' : '')
         + '<br>السهم ' + r.spot0 + '</span></td>'
       + '<td>' + (r.peak_bid != null ? '$' + r.peak_bid : '—')
-        + (b != null ? ' ' + pc(b) : '') + '</td>'
+        + (b != null ? ' ' + pc(b) : '')
+        + (bg != null && b != null && bg !== b
+            ? '<br><span class="lg-k">قبل العمولة ' + (bg >= 0 ? '+' : '') + bg + '%</span>' : '')
+        + '</td>'
+      + '<td class="lg-k">' + (b != null && b > 0 ? _dur(_toPeak(r)) : '—') + '</td>'
       + '<td>' + (n != null ? pc(n) : '—') + '</td>'
       + '<td>' + (r.last0 != null ? '$' + r.last0 : '—')
         + (bl != null ? ' ' + pc(bl) : '')
@@ -3016,8 +3083,13 @@ function paintOptLog() {
     + '• يُسجَّل السهم <b>مرة واحدة في اليوم</b>، بأول سترايك ظهر — فلا ينتفخ العدد بتحرّك السترايك.<br>'
     + '• <b>الربح محسوب كما يقع:</b> تدخل بـ<b>العرض</b> وتخرج بـ<b>الطلب</b>. '
     + 'والمنتصف سعرٌ لا يُنفَّذ عنده أحد، فحسابه به يجمّل الطرفين معاً.<br>'
+    + '• <b>والعمولة محسوبة في الجهتين</b> — $2.2885 دخولاً ومثلها خروجاً. '
+    + 'وهي على عقدٍ بـ$39 تساوي <b>١٢٪</b> وعلى عقدٍ بـ$1000 أقل من نصف نقطة: '
+    + 'فالعمولة هي من تقرّر أصغر عقد يستحق الشراء، لا رأيك في السهم.<br>'
     + '• <b>آخر تنفيذ</b> عمود مرجعي لا أكثر: صادقٌ إن كان عمره دقائق، '
     + 'وخادعٌ على عقدٍ نائم — ولذلك عمره مكتوب بجانبه.<br>'
+    + '• <b>«بعد كم»</b> هو الزمن من ظهور العقد إلى أعلى عرضٍ بلغه. '
+    + 'وهو أهمّ من النسبة نفسها: كل عقد بلغ قمّةً ولم يُغلق أعادها.<br>'
     + '• «أعلى خروج» يوم الظهور <b>عيّنة كل عشر دقائق</b>، والأيام التالية قمّتها كاملة. '
     + 'والهدف والوقف على <b>السهم</b>. والأوقات بتوقيت الرياض.'
     + '</div></div>';

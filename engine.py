@@ -549,6 +549,25 @@ def pick_today(recs, chains):
 # ════════════════════════════════════════════════════════
 LOG_MAX = 400
 
+# عمولة العقد الواحد عند وسيطه، ذهاباً وإياباً. رُصدت من تنفيذاته
+# الفعلية: ٢.٢٨٨٥ دولار في كل جهة. وهي ليست هامشاً يُهمَل — على
+# عقدٍ بـ٣٩ دولاراً هي ١٢٪، تأكل الحركة قبل أن تبدأ. فالسجل الذي
+# يتجاهلها يُجمّل النتيجة بنقاطٍ ليست في حسابه.
+FEE = 2.2885
+
+
+def _net_pct(ask0, exit_px):
+    """الربح كما يصل جيبه: تدفع الطلب + عمولة، وتقبض العرض − عمولة."""
+    try:
+        a, x = float(ask0), float(exit_px)
+    except (TypeError, ValueError):
+        return None
+    if a <= 0:
+        return None
+    paid = a * 100 + FEE
+    got  = x * 100 - FEE
+    return round((got / paid - 1) * 100, 1)
+
 
 def _load_log():
     try:
@@ -665,6 +684,8 @@ def track(picks, recs, chains):
             "peak_spot": p["spot"], "dip_spot": p["spot"],
             "peak_prem": p["prem"],
             "hit_target": False, "hit_stop": False, "closed": False, "n": 0,
+            "fee": FEE,
+            "best_net": _net_pct(ask0, bid0), "now_net": _net_pct(ask0, bid0),
         }
         rows.append(row)
         by_id[rid] = row
@@ -739,6 +760,11 @@ def track(picks, recs, chains):
             if ask0 > 0:
                 r["best_pct"] = round((float(r["peak_bid"]) / ask0 - 1) * 100, 1)
                 r["now_pct"]  = round((bid / ask0 - 1) * 100, 1)
+                # والصافي بجانبه: العمولة في الجهتين. الفرق بينهما
+                # هو ما يأخذه الوسيط منك، ويكبر كلما صغر العقد.
+                r["best_net"] = _net_pct(ask0, r["peak_bid"])
+                r["now_net"]  = _net_pct(ask0, bid)
+                r["fee"] = FEE
         if c.get("l"):
             last = float(c["l"])
             r["last"], r["lmin"] = round(last, 2), c.get("lmin")
@@ -752,7 +778,11 @@ def track(picks, recs, chains):
 
     rows = rows[-LOG_MAX:]
     done = [r for r in rows if r.get("closed")]
-    won  = [r for r in done if (r.get("best_pct") or 0) >= 50]
+    # الحكم بالصافي لا بالإجمالي: «ربح ٥٠٪» قبل العمولة قد يكون
+    # ٣٨٪ بعدها على عقدٍ صغير، والعدّاد الذي يحسبه رابحاً يكذب.
+    won  = [r for r in done
+            if (r.get("best_net") if r.get("best_net") is not None
+                else r.get("best_pct") or 0) >= 50]
     try:
         _save("log", {
             "updated": stamp, "rows": rows,
