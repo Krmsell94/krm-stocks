@@ -1171,10 +1171,22 @@ body {
 .td-body { padding:11px 14px }
 .td-why { font-size:12px; line-height:1.85; color:var(--text2); margin-bottom:10px }
 .td-why b { color:var(--text) }
-.td-con { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
-          background:var(--bg2); border-radius:9px; padding:8px 11px; margin-bottom:10px }
-.td-con .k { font-size:14px; font-weight:700; direction:ltr }
+.td-con { background:var(--bg2); border-radius:9px; padding:9px 11px; margin-bottom:10px }
+.td-con .row1 { display:flex; align-items:baseline; justify-content:space-between; gap:8px }
+.td-con .k { font-size:15px; font-weight:800; direction:ltr; letter-spacing:.2px }
 .td-con .v { font-size:15px; font-weight:700 }
+/* الانتهاء كان سطراً صغيراً بجانب السترايك، فكان يُقرأ ولا يُرى.
+   ثلاث مرات اشترى عقداً أقصر مما تقترحه البطاقة — فصار سطراً
+   كاملاً بعدد الأيام، وبجانبه زر نسخ يمنع إعادة الكتابة أصلاً. */
+.td-exp { display:flex; align-items:center; gap:7px; margin-top:7px;
+          font-size:12px; font-weight:700 }
+.td-exp .d { padding:2px 8px; border-radius:6px; background:rgba(22,163,74,.12);
+             color:#16a34a; direction:ltr }
+.td-exp.soon .d { background:rgba(192,52,40,.12); color:#C03428 }
+.td-exp .cp { margin-inline-start:auto; font-size:11px; font-weight:600; cursor:pointer;
+              border:1px solid var(--line,#8884); background:transparent; color:var(--text2);
+              border-radius:6px; padding:3px 9px; font-family:inherit }
+.td-exp .cp:hover { color:var(--text) }
 .td-plan { display:grid; grid-template-columns:1fr 1fr; gap:7px 10px; font-size:12px }
 .td-plan span { display:flex; flex-direction:column; gap:1px }
 .td-plan i { font-style:normal; font-size:10px; color:var(--text2) }
@@ -2801,6 +2813,32 @@ function _net(r, key) {
 // الأمر لا بعد التنفيذ.
 const FEE_SIDE = 2.2885;
 
+// هوية العقد كاملةً، بالانتهاء مكتوباً بعدد الأيام لا بالتاريخ
+// وحده — فالتاريخ يُقرأ ويُنسى، و«بعد يوم واحد» لا يُنسى. والزر
+// ينسخ السطر كما يُكتب في الوسيط، فلا تبقى خطوةٌ تُكتب باليد.
+function _conBlock(p, up) {
+  const name = p.sym + ' ' + p.strike + ' ' + (up ? 'CALL' : 'PUT') + ' ' + p.exp;
+  const d = _daysTo(p.exp);
+  const soon = d != null && d <= 2;
+  return '<div class="td-con">'
+    + '<div class="row1"><span class="k">' + p.strike + ' ' + (up ? 'CALL' : 'PUT') + '</span>'
+    + '<span class="v">$' + Number(p.cost).toLocaleString('en-US') + '</span></div>'
+    + '<div class="td-exp' + (soon ? ' soon' : '') + '">'
+    +   '<span>ينتهي</span><span class="d">' + p.exp
+    +   (d != null ? ' · بعد ' + (d === 0 ? 'اليوم' : d === 1 ? 'يوم واحد' : d + ' أيام') : '')
+    +   '</span>'
+    +   '<button class="cp" type="button" data-con="' + name + '">نسخ العقد</button>'
+    + '</div></div>';
+}
+
+function _daysTo(exp) {
+  try {
+    const t = Date.parse(exp + 'T21:00:00Z');
+    if (!isFinite(t)) return null;
+    return Math.max(0, Math.round((t - Date.now()) / 86400000));
+  } catch (e) { return null; }
+}
+
 function _feeCell(p) {
   const px = p.ask != null ? p.ask : p.prem;
   if (px == null || !(Number(px) > 0)) return '';
@@ -2906,8 +2944,7 @@ function paintTodayOptions() {
       +   (p.eligible
             ? '<div class="td-why" style="color:var(--green)">✅ الكلفة في صالحك: السهم يتحرّك أكثر مما يُسعّر (نسبة ' + p.ratio + ').</div>'
             : '<div class="td-flag">⚠️ الثمن ضدّك اليوم (نسبة ' + p.ratio + ') — يحتاج سبباً أقوى.</div>')
-      +   '<div class="td-con"><span class="k">' + p.strike + ' ' + (up ? 'CALL' : 'PUT') + ' · ' + p.exp + '</span>'
-      +     '<span class="v">$' + Number(p.cost).toLocaleString('en-US') + '</span></div>'
+      +   _conBlock(p, up)
       +   '<div class="td-plan">'
       +     '<span><i>تشتري بـ (العرض)</i><b>$'
             + Number(p.ask != null ? p.ask : p.prem).toFixed(2) + '</b>'
@@ -2938,6 +2975,30 @@ function paintTodayOptions() {
 
   html += _droppedLine(picks);
   el.innerHTML = html;
+  _wireCopy(el);
+}
+
+// النسخ بتفويضٍ على الحاوية، لأن البطاقات تُعاد رسمها كل خمس
+// دقائق فيضيع أي مستمع مربوط بالزر نفسه.
+function _wireCopy(el) {
+  if (!el || el._cpWired) return;
+  el._cpWired = true;
+  el.addEventListener('click', async ev => {
+    const b = ev.target.closest('.cp');
+    if (!b) return;
+    const txt = b.getAttribute('data-con') || '';
+    try { await navigator.clipboard.writeText(txt); }
+    catch (e) {
+      const t = document.createElement('textarea');
+      t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+      document.body.removeChild(t);
+    }
+    const old = b.textContent;
+    b.textContent = '✓ نُسخ';
+    setTimeout(() => { b.textContent = old; }, 1600);
+  });
 }
 
 // ظهر اليوم ثم خرج من الترتيب: حيٌّ يُتابَع، لا ملغى. والفرق بينهما
