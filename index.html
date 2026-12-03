@@ -1117,6 +1117,13 @@ body {
 .td-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
            gap:12px; margin-bottom:18px }
 
+/* عمر السعر على البطاقة */
+.td-age { font-size:10px; color:var(--text2); line-height:1.7; padding:7px 10px;
+          border-top:1px dashed var(--border); margin-top:2px }
+.td-age.warn { color:#b45309; background:rgba(245,158,11,.07) }
+.td-grid u { display:block; text-decoration:none; font-size:10px;
+             color:var(--text2); font-weight:500; margin-top:1px }
+
 /* سطر الاستمرارية: يفصل «ظهر ثانيةً» عن «إشارة جديدة» */
 .td-since { font-size:11px; color:var(--text2); background:var(--bg);
             border:1px solid var(--border); border-radius:8px;
@@ -2245,6 +2252,7 @@ window.switchTab = function(tab, el) {
   if (mark) mark.classList.add('active');
   document.getElementById('page-' + tab).classList.add('active');
   syncBottomNav(tab);
+  _lastPull = 0;                 // تبديل التبويب يعني: اجلب الآن
   if (tab === 'foras') loadForas();
   else if (tab === 'arkitaz') loadArkitaz();
   else if (tab === 'mylist') loadMyList();
@@ -2789,6 +2797,59 @@ function _sinceLine(r) {
     + '</div>';
 }
 
+// عمر السعر على البطاقة نفسها، لا في الشريط وحده. والسعر الذي
+// تراه هنا متأخرٌ بنيوياً: ياهو ١٥ دقيقة، والمحرّك عشر، والشبكة
+// خمس. فهو مرجعٌ يقول أيّ عقد ولماذا، لا تسعيرةُ تنفيذ.
+//
+// و«عقد نائم» أخطر من متأخر: عرضه معروضٌ ولا أحد ينفّذ عنده، فما
+// تجده في وسيطك يختلف لا لخطأٍ بل لأن السعر لم يكن حقيقياً.
+// ── التجديد الذاتي ──
+// كان الشريط يقول «قبل ١٨ ساعة» وهو قادر على جلب الجديد بنفسه:
+// يحدّث نصّه كل نصف دقيقة لكنه يقرأ الطابع القديم ولا يسحب شيئاً.
+// فصار يشتكي من قِدَمٍ يملك علاجه. الآن يسحب كل خمس دقائق ما دامت
+// الصفحة مفتوحة أمام عين مفتوحة — ويتوقّف إن غبتَ، فلا يُتعب
+// الشبكة على تبويبٍ منسيّ.
+let _lastPull = 0;
+const PULL_MS = 5 * 60 * 1000;
+
+async function pullFresh(why) {
+  const now = Date.now();
+  if (now - _lastPull < 60000) return;        // لا نُلحّ أكثر من مرة بالدقيقة
+  _lastPull = now;
+  try { await loadPrices(true); } catch (e) {}
+  const opt = document.getElementById('page-options');
+  if (opt && opt.classList.contains('active')) {
+    try { await loadTodayOptions(); } catch (e) {}
+    try { await loadOptLog(); } catch (e) {}
+    try { await loadOptions(true); } catch (e) {}
+  }
+}
+
+setInterval(() => {
+  if (document.hidden) return;
+  if (Date.now() - _lastPull >= PULL_MS) pullFresh('دوري');
+}, 30000);
+
+// العودة إلى التبويب بعد غياب: اجلب فوراً بدل انتظار الدورة
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - _lastPull >= PULL_MS) pullFresh('عودة');
+});
+
+function _priceAge(updated, p) {
+  const m = _ageMin(updated);
+  const bits = [];
+  if (m != null) bits.push('السعر ' + _ageText(m) + ' + تأخير ياهو ١٥ د');
+  if (p && p.lmin != null) {
+    bits.push(p.lmin > 60
+      ? '⚠️ آخر تنفيذ على هذا العقد قبل ' + Math.round(p.lmin / 60) + ' ساعة — عقد نائم'
+      : 'آخر تنفيذ قبل ' + p.lmin + ' د');
+  }
+  if (!bits.length) return '';
+  const warn = (m != null && m > 40) || (p && p.lmin != null && p.lmin > 60);
+  return '<div class="td-age' + (warn ? ' warn' : '') + '">' + bits.join(' · ')
+       + '<br>تحقّق من السعر في وسيطك قبل الأمر.</div>';
+}
+
 function paintTodayOptions() {
   const el = document.getElementById('opt-today');
   if (!el) return;
@@ -2824,7 +2885,10 @@ function paintTodayOptions() {
       +   '<div class="td-con"><span class="k">' + p.strike + ' ' + (up ? 'CALL' : 'PUT') + ' · ' + p.exp + '</span>'
       +     '<span class="v">$' + Number(p.cost).toLocaleString('en-US') + '</span></div>'
       +   '<div class="td-plan">'
-      +     '<span><i>أمر محدّد عند</i><b>$' + Number(p.prem).toFixed(2) + '</b></span>'
+      +     '<span><i>تشتري بـ (العرض)</i><b>$'
+            + Number(p.ask != null ? p.ask : p.prem).toFixed(2) + '</b>'
+            + (p.ask != null && p.ask !== p.prem
+               ? '<u>المنتصف $' + Number(p.prem).toFixed(2) + '</u>' : '') + '</span>'
       +     '<span><i>يلزم السهم</i><b>' + (p.need >= 0 ? '+' : '') + p.need + '%</b></span>'
       +     '<span class="ok"><i>الهدف (+' + p.target_pct + '%)</i><b>$' + p.target + '</b></span>'
       +     '<span class="bad"><i>الوقف على السهم</i><b>$' + p.stop + ' (' + p.stop_pct + '%)</b></span>'
@@ -2832,6 +2896,7 @@ function paintTodayOptions() {
             ? '<span class="bad"><i>عنده يخسر العقد</i><b>~' + p.prem_loss + '%</b></span>' : '')
       +     '<span><i>سبريد</i><b>' + (p.spread != null && p.spread >= 0 ? p.spread + '%' : '—') + '</b></span>'
       +   '</div>'
+      +   _priceAge(d.updated, p)
       +   '<div class="td-rule">'
       +     '<b>الخروج — مقيس على ٤٠٧٧ ملاحظة:</b><br>'
       +     '• بِع عند <b>لمس</b> الهدف، لا عند الإغلاق — اللمس يحدث ضعف ما يحدث الإغلاق فوقه.<br>'

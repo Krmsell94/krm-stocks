@@ -496,6 +496,12 @@ def pick_today(recs, chains):
             "spot": round(spot, 2), "ratio": round(ratio, 2),
             "exp": r["exp"], "dte": dte, "strike": k,
             "prem": round(prem, 2), "cost": round(prem * 100),
+            # العرض هو ما تدفعه فعلاً، والمنتصف سعرٌ لا يُنفَّذ عنده
+            # أحد. وعرضُهما معاً يفسّر الفرق بدل أن يبدو خطأً.
+            # و«lmin» عمر آخر تنفيذ: على عقدٍ نائم يكون العرض
+            # معروضاً ولا أحد عنده.
+            "ask": pick.get("a"), "bid": pick.get("b"),
+            "lmin": pick.get("lmin"),
             "spread": pick.get("sp"), "iv": pick.get("iv"),
             "target": round(tgt, 2), "target_pct": TARGET_PCT,
             "stop": round(float(stop), 2),
