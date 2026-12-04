@@ -10,9 +10,15 @@ KRM Stocks — محدّث الأسعار
 تنبيه، لأنك تتّكل عليه. والمستودع العام يسلّم جدولته بانتظام، فهنا
 تُحدَّث الأسعار.
 
-ولا مفتاح هنا: قائمة الرموز تُقرأ من Firestore بقراءة عامة تسمح
-بها قواعد الموقع نفسها، والنتيجة تُكتب ملفَّ JSON يدفعه سير العمل
-إلى فرع البيانات. فلا سرّ ينتقل ولا خطوة تُطلب.
+ولا مفتاح هنا: قائمة الرموز ملفٌّ في المستودع نفسه، والنتيجة
+تُكتب ملفَّ JSON يدفعه سير العمل إلى فرع الأسعار. فلا سرّ ينتقل
+ولا خطوة تُطلب.
+
+وكانت القائمة تُقرأ من Firestore، فتُرفض القراءة لأن قواعد الموقع
+لا تسمح بها لغير مسجَّل. فكان هذا الملف يخرج صامتاً كل ربع ساعة
+منذ أن كُتب، وبقي فرع الأسعار فارغاً، وظنّ الموقعُ أن لا جديد.
+والرموز لا تتغيّر كل ربع ساعة حتى تُسأل كل ربع ساعة — فصارت
+ملفاً يُقرأ من القرص، لا طلباً عبر الشبكة قد يُرفض.
 
 وما يبقى للحارس وحده: محفظة عبدالكريم وإشعاراته — فتلك تحتاج
 مفتاحاً، ولا تخرج من المستودع الخاص.
@@ -44,29 +50,54 @@ def _save(name, payload):
     os.replace(tmp, path)
 
 
-def universe():
-    """الرموز التي يعرفها الموقع، من meta/prices نفسه.
+def _from_file():
+    """symbols.json المجاور — المصدر الأول، ولا شبكة فيه ولا إذن."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "symbols.json")
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    out = {}
+    for mk in ("us", "sa"):
+        syms = [str(s).strip() for s in (doc.get(mk) or [])
+                if str(s).strip() and not str(s).startswith("_")]
+        if syms:
+            out[mk] = sorted(set(syms))
+    return out
 
-    نقرأ المفاتيح لا القيم: القيم قديمة وهي سبب وجودنا، أما
-    المفاتيح فهي قائمة ما يحتاج الموقع سعره — أسهم الفرص
-    والمحفظة معاً. وقراءتها عامة بقواعد الموقع، فلا مفتاح.
-    """
-    try:
-        with urllib.request.urlopen(META_URL, timeout=25) as r:
-            doc = json.loads(r.read().decode("utf-8"))
-    except Exception as e:
-        print(f"⚠️  تعذّرت قراءة قائمة الرموز: {str(e)[:70]}")
-        return {}, {}
 
+def _from_firestore():
+    """الطريق القديم — يبقى احتياطاً لا أكثر."""
+    with urllib.request.urlopen(META_URL, timeout=25) as r:
+        doc = json.loads(r.read().decode("utf-8"))
     out = {}
     for mk, node in (doc.get("fields") or {}).items():
         inner = ((node.get("mapValue") or {}).get("fields")) or {}
         syms = [s for s in inner if s and not s.startswith("_")]
         if syms:
             out[mk] = syms
-    for mk, syms in out.items():
-        print(f"   {mk}: {len(syms)} رمزاً")
-    return out, doc
+    return out
+
+
+def universe():
+    """الرموز التي يحتاج الموقع أسعارها — من الملف، ثم من Firestore.
+
+    الملف أولاً لأنه لا يُرفض ولا ينقطع. وFirestore بعده، فلو
+    نُقلت القائمة يوماً إلى هناك وحدها لم ينكسر شيء.
+    """
+    for name, fn in (("symbols.json", _from_file),
+                     ("Firestore", _from_firestore)):
+        try:
+            out = fn()
+        except Exception as e:
+            print(f"   ⚠️  {name}: {str(e)[:70]}")
+            continue
+        if out:
+            total = sum(len(v) for v in out.values())
+            print(f"   📄 القائمة من {name}: {total} رمزاً "
+                  + " · ".join(f"{k} {len(v)}" for k, v in out.items()))
+            return out, None
+    print("⚠️  لا قائمة رموز من أي مصدر")
+    return {}, None
 
 
 def yahoo_symbol(sym, market):
