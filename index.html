@@ -1142,6 +1142,16 @@ body {
 /* سجل العقود — ما اقترحه الموقع، وما صار بعده */
 .lg-wrap { border:1px solid var(--border); border-radius:13px; background:var(--card-bg);
            overflow:hidden; margin-bottom:18px }
+.lg-tot { background:var(--bg2); border-radius:12px; padding:12px 14px; margin-bottom:12px }
+.lg-tot-h { font-size:12px; color:var(--text2); margin-bottom:10px }
+.lg-tot-h b { color:var(--text) }
+.lg-tot-g { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px }
+.lg-tot-g .c { display:flex; flex-direction:column; gap:3px }
+.lg-tot-g i { font-style:normal; font-size:11px; color:var(--text2) }
+.lg-tot-g b { font-size:21px; font-weight:800; direction:ltr; text-align:right }
+.lg-tot-g b.mid { font-size:17px; color:var(--text2) }
+.lg-tot-g span { font-size:11px; color:var(--text2); direction:rtl }
+.lg-tot-g u { text-decoration:none; opacity:.8 }
 .lg-sum { display:flex; gap:18px; flex-wrap:wrap; padding:11px 14px;
           border-bottom:1px solid var(--border); font-size:12px; color:var(--text2) }
 .lg-sum b { color:var(--text); font-size:14px }
@@ -2848,6 +2858,52 @@ function _feeCell(p) {
        + '<u>$' + (FEE_SIDE * 2).toFixed(2) + '</u></span>';
 }
 
+// ── الحصيلة الإجمالية ──
+// رقمٌ واحد هنا يكذب. «لو بعتَ كل عقد عند قمّته» يعطي عائداً
+// خيالياً يفترض أنك أصبتَ أعلى سعر في حياة ٣٨ عقداً، وهو مستحيل
+// ولو قورن بحسابك الحقيقي لظننتَ الخلل فيك لا في الرقم. ورقم
+// «الآن» وحده يُخفي أن الفرص كانت موجودة فعلاً. فالصدق أن
+// يُعرض الحدّان معاً: السقف الذي لا يُبلَغ، والأرض التي تقع
+// عليها إن لم تتحرّك. ونتيجتك الحقيقية بينهما، ومكانها يحدّده
+// وقت خروجك أنت لا جودة الترشيح.
+function _totals(rows) {
+  let cost = 0, now = 0, peak = 0, n = 0, win = 0;
+  for (const r of rows) {
+    const a = r.ask0, f = r.fee != null ? r.fee : FEE_SIDE;
+    if (a == null || !(a > 0)) continue;
+    const c = a * 100 + f;
+    cost += c; n++;
+    if (r.bid != null)      { const v = r.bid * 100 - f;      now  += v - c; if (v > c) win++; }
+    if (r.peak_bid != null) { const p = r.peak_bid * 100 - f; peak += p - c; }
+  }
+  return n ? { cost, now, peak, n, win } : null;
+}
+
+function _money(v) {
+  const s = v < 0 ? '−' : '+';
+  return s + '$' + Math.abs(Math.round(v)).toLocaleString('en-US');
+}
+
+function _totalsBlock(t) {
+  if (!t) return '';
+  const cls = v => v >= 0 ? 'up' : 'dn';
+  const pctOf = v => (v / t.cost * 100).toFixed(1) + '%';
+  return '<div class="lg-tot">'
+    + '<div class="lg-tot-h">الحصيلة لو اشتريتَ <b>كل</b> بطاقة — '
+    +   t.n + ' عقداً، رأس مال <b>$' + Math.round(t.cost).toLocaleString('en-US') + '</b></div>'
+    + '<div class="lg-tot-g">'
+    +   '<div class="c"><i>السقف — لو بعتَ كلَّ عقد عند قمّته</i>'
+    +     '<b class="' + cls(t.peak) + '">' + _money(t.peak) + '</b>'
+    +     '<span>' + pctOf(t.peak) + ' · <u>مستحيل عملياً، لا نتيجة متوقَّعة</u></span></div>'
+    +   '<div class="c"><i>الأرض — لو اشتريتَ ولم تبِع</i>'
+    +     '<b class="' + cls(t.now) + '">' + _money(t.now) + '</b>'
+    +     '<span>' + pctOf(t.now) + ' · <u>' + t.win + ' رابح من ' + t.n + '</u></span></div>'
+    +   '<div class="c"><i>نتيجتك الحقيقية</i>'
+    +     '<b class="mid">بينهما</b>'
+    +     '<span><u>ومكانها يحدّده وقت خروجك، لا جودة الترشيح</u></span></div>'
+    + '</div></div>';
+}
+
 function _sinceLine(r) {
   if (!r) return '';
   const n = _net(r, 'now'), b = _net(r, 'best');
@@ -3090,8 +3146,9 @@ function paintOptLog() {
                      .filter(v => v != null));
   const tgt = rows.filter(r => r.hit_target).length;
   const stp = rows.filter(r => r.hit_stop).length;
+  const tot = _totals(rows);
 
-  let h = '<div class="lg-wrap"><div class="lg-sum">'
+  let h = '<div class="lg-wrap">' + _totalsBlock(tot) + '<div class="lg-sum">'
     + '<span>سُجّلت <b>' + rows.length + '</b> فرصة</span>'
     + '<span>لمست الهدف <b class="' + (tgt ? 'up' : '') + '">' + tgt + '</b></span>'
     + '<span>كسرت الوقف <b class="' + (stp ? 'dn' : '') + '">' + stp + '</b></span>'
