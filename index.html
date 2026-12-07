@@ -1142,6 +1142,35 @@ body {
 /* سجل العقود — ما اقترحه الموقع، وما صار بعده */
 .lg-wrap { border:1px solid var(--border); border-radius:13px; background:var(--card-bg);
            overflow:hidden; margin-bottom:18px }
+/* ── صفحة الخطة ── */
+.pl-now { display:flex; gap:18px; flex-wrap:wrap; background:var(--bg2); border-radius:10px;
+          padding:10px 14px; margin-bottom:14px; font-size:12px; color:var(--text2) }
+.pl-now b { color:var(--text); font-size:14px; margin-inline-start:5px }
+.pl-card { border:1px solid var(--line,#8883); border-radius:12px; padding:14px; margin-bottom:14px }
+.pl-h { font-size:13px; font-weight:800; margin-bottom:11px }
+.pl-rules { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:9px }
+.pl-rules div { background:var(--bg2); border-radius:9px; padding:8px 11px;
+                display:flex; justify-content:space-between; align-items:baseline; gap:8px }
+.pl-rules i { font-style:normal; font-size:12px; color:var(--text2) }
+.pl-rules b { font-size:13px }
+.pl-goal { display:flex; gap:10px; align-items:flex-start; padding:10px 11px; border-radius:9px;
+           cursor:pointer; margin-bottom:7px; background:var(--bg2) }
+.pl-goal.on { background:rgba(22,163,74,.10) }
+.pl-goal input { margin-top:3px; width:17px; height:17px; accent-color:#16a34a; flex:none }
+.pl-goal b { display:block; font-size:13px; font-weight:700 }
+.pl-goal.on b { color:#16a34a }
+.pl-goal u { display:block; text-decoration:none; font-size:11px; color:var(--text2); margin-top:2px }
+.pl-gate { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px }
+.pl-gate div { background:var(--bg2); border-radius:9px; padding:10px 12px }
+.pl-gate i { font-style:normal; font-size:11px; color:var(--text2); display:block }
+.pl-gate b { font-size:16px; font-weight:800; display:block; margin:2px 0 4px }
+.pl-gate u { text-decoration:none; font-size:11px; color:var(--text2); line-height:1.6 }
+.pl-note { margin-top:11px; font-size:11.5px; color:#C03428; line-height:1.7 }
+.pl-dates div { display:flex; justify-content:space-between; gap:10px; padding:7px 0;
+                border-bottom:1px solid var(--line,#8882); font-size:12.5px }
+.pl-dates div:last-child { border-bottom:0 }
+.pl-dates i { font-style:normal; color:var(--text2) }
+.pl-foot { font-size:12px; color:var(--text2); line-height:1.9; padding:0 4px 8px }
 .lg-tot { background:var(--bg2); border-radius:12px; padding:12px 14px; margin-bottom:12px }
 .lg-tot-h { font-size:12px; color:var(--text2); margin-bottom:10px }
 .lg-tot-h b { color:var(--text) }
@@ -1354,6 +1383,10 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
       <button class="nav-tab" onclick="switchTab('calendar', this)">
         <span class="tab-icon">📅</span>
         <span class="tab-label">الأخبار</span>
+      </button>
+      <button class="nav-tab" onclick="switchTab('plan', this)">
+        <span class="tab-icon">🎯</span>
+        <span class="tab-label">الخطة</span>
       </button>
     </nav>
  
@@ -1569,6 +1602,13 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         </div>
         <div class="cal-days" id="calDaysGrid"></div>
       </div>
+    </div>
+
+    <div id="page-plan" class="page">
+      <div class="page-header">
+        <div class="page-title">🎯 الخطة</div>
+      </div>
+      <div id="planBody"></div>
     </div>
  
   </main>
@@ -2284,6 +2324,7 @@ window.switchTab = function(tab, el) {
   else if (tab === 'portfolio') loadPortfolio();
   else if (tab === 'options') loadOptions();
   else if (tab === 'calendar') loadCalendar();
+  else if (tab === 'plan') loadPlan();
 };
  
 // ── Helpers ──
@@ -2856,6 +2897,91 @@ function _feeCell(p) {
   const cls = w >= 8 ? ' class="bad"' : (w >= 4 ? ' class="warn"' : '');
   return '<span' + cls + '><i>العمولة (دورة)</i><b>' + w.toFixed(1) + '%</b>'
        + '<u>$' + (FEE_SIDE * 2).toFixed(2) + '</u></span>';
+}
+
+// ── صفحة الخطة ──
+// وُضعت هنا لا في ملاحظةٍ جانبية لأن ما لا يُرى كل يوم لا يُتّبع.
+// وأهدافها سلوكية لا ربحية عمداً: هدف الربح يدفع إلى التداول حين
+// لا توجد فرصة، وهو ما أخذ ٥٦٪ من الحساب في ثلاثين يوماً.
+const PLAN_START = '2026-12-08';
+const PLAN_RULES = [
+  ['أقصى مركز واحد',        '20% من الحساب'],
+  ['أقصى مراكز مفتوحة',     '3'],
+  ['أقصى صفقات أسبوعياً',   '3'],
+  ['وقف مكتوب قبل الدخول',  'إلزامي'],
+  ['أقصى خسارة للصفقة',     '2% من الحساب'],
+  ['العقود',                'متوقّفة حتى البوّابة'],
+];
+const PLAN_GOALS = [
+  ['صفر عقد يصل يوم انتهائه',        'سابقاً: 9 من 9 صارت صفراً'],
+  ['صفر مركز يتجاوز 20٪',            'سابقاً: CRM كان 135٪'],
+  ['سبب مكتوب قبل كل دخول',          '«استرجاع خسارتي» ليس سبباً'],
+  ['3 صفقات أسبوعياً أو أقل',        'سابقاً: 25 أمراً في أسبوع'],
+];
+
+function _weekNo() {
+  const d = Math.floor((Date.now() - Date.parse(PLAN_START + 'T00:00:00+03:00')) / 86400000);
+  return Math.max(1, Math.floor(d / 7) + 1);
+}
+
+function _planTicks() {
+  try { return JSON.parse(localStorage.getItem('krm_plan') || '{}'); }
+  catch (e) { return {}; }
+}
+
+function loadPlan() {
+  const el = document.getElementById('planBody');
+  if (!el) return;
+  const wk = _weekNo(), ticks = _planTicks();
+  const bal = '$' + (window._planBal || 395);
+
+  let h = '<div class="pl-now"><span>الأسبوع <b>' + wk + '</b></span>'
+        + '<span>بدأت <b>' + PLAN_START + '</b></span>'
+        + '<span>العقود <b class="dn">متوقّفة</b></span></div>';
+
+  h += '<div class="pl-card"><div class="pl-h">القواعد</div><div class="pl-rules">'
+     + PLAN_RULES.map(r => '<div><i>' + r[0] + '</i><b>' + r[1] + '</b></div>').join('')
+     + '</div></div>';
+
+  h += '<div class="pl-card"><div class="pl-h">أهداف هذا الأسبوع — أشّر عليها الجمعة</div>';
+  PLAN_GOALS.forEach((g, i) => {
+    const k = 'w' + wk + 'g' + i, on = !!ticks[k];
+    h += '<label class="pl-goal' + (on ? ' on' : '') + '">'
+       + '<input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '>'
+       + '<span><b>' + g[0] + '</b><u>' + g[1] + '</u></span></label>';
+  });
+  h += '</div>';
+
+  h += '<div class="pl-card"><div class="pl-h">بوّابة العودة للعقود — شرطان معاً</div>'
+     + '<div class="pl-gate"><div><i>الحساب</i><b>‎≥ $2,000‎</b>'
+     +   '<u>أرخص عقد معقول $200، ووقفه عند ‎-50%‎ = $100 مخاطرة. ولتكون 5٪ من الحساب يلزم $2,000</u></div>'
+     + '<div><i>الانضباط</i><b>8 أسابيع بلا كسر قاعدة</b>'
+     +   '<u>يُثبَت بالسجلّ لا بالنيّة</u></div></div>'
+     + '<div class="pl-note">وعند ' + bal + ' فالمخاطرة الصحيحة للصفقة أقلّ من العمولة نفسها ($4.58). '
+     + 'لا يوجد حجم عقدٍ يحقّق ذلك — ولا واحد.</div></div>';
+
+  h += '<div class="pl-card"><div class="pl-h">المحطّات</div><div class="pl-dates">'
+     + [['الثلاثاء 8 ديسمبر','اليوم الأول — أسهم فقط'],
+        ['كل جمعة','مراجعة 10 دقائق · الأهداف الأربعة'],
+        ['الجمعة 2 يناير','مراجعة الشهر الأول'],
+        ['الجمعة 30 يناير','تقييم البوّابة']]
+       .map(d => '<div><i>' + d[0] + '</i><b>' + d[1] + '</b></div>').join('')
+     + '</div></div>';
+
+  h += '<div class="pl-foot">احكم على الشهر بالأهداف الأربعة لا بالرصيد. '
+     + 'التزامٌ مع خسارة = شهر ناجح. ومخالفةٌ مع ربح = شهر فاشل، لأن الربح جاء بالحظ وسيعود الحظ ليأخذه.</div>';
+
+  el.innerHTML = h;
+  if (!el._wired) {
+    el._wired = true;
+    el.addEventListener('change', ev => {
+      const b = ev.target.closest('input[type=checkbox]');
+      if (!b) return;
+      const t = _planTicks(); t[b.dataset.k] = b.checked;
+      try { localStorage.setItem('krm_plan', JSON.stringify(t)); } catch (e) {}
+      b.closest('.pl-goal').classList.toggle('on', b.checked);
+    });
+  }
 }
 
 // ── الحصيلة الإجمالية ──
