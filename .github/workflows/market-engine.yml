@@ -90,6 +90,8 @@ jobs:
           OUT_DIR: .pub
           EVERY: 600                      # عشر دقائق بين دورة وأخرى
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
         run: |
           set -u
 
