@@ -1,7 +1,7 @@
 name: alpaca-check
 
-# قياس لمرة واحدة: سعر ألباكا الحيّ مقابل السعر المعروض بالموقع.
-# لا يمسّ المحرّك ولا الفلترة ولا العقود — يقرأ فقط ويطبع.
+# اختبار المحرّك الجديد معزولاً: يستدعي _alpaca_chain و _one_option
+# من engine.py نفسه، بلا أن يمسّ الدورة الحيّة ولا يكتب أي ملف.
 
 on:
   workflow_dispatch:
@@ -10,73 +10,47 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: قياس
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: تثبيت
+        run: pip install --quiet yfinance pandas numpy
+      - name: اختبار
         env:
           ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, datetime
+          import datetime, engine
 
-          KEY = os.environ.get("ALPACA_KEY", "")
-          SEC = os.environ.get("ALPACA_SECRET", "")
-          if not KEY or not SEC:
-              print("!! المفاتيح غير موجودة في Secrets — أضف ALPACA_KEY و ALPACA_SECRET")
-              raise SystemExit(1)
-          print("طول المفتاح:", len(KEY), "| طول السر:", len(SEC))
-
-          SITE = "https://raw.githubusercontent.com/Krmsell94/krm-stocks/data/today_options.json"
-          with urllib.request.urlopen(SITE, timeout=25) as r:
-              site = json.loads(r.read().decode())
-          print("الموقع محدّث:", site.get("updated"))
-          print("الآن       :", datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"))
+          print("المفتاح:", len(engine.ALPACA_KEY), "| السر:", len(engine.ALPACA_SECRET),
+                "| التغذية:", engine.ALPACA_FEED)
+          print("الآن:", datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S UTC"))
           print()
 
-          def occ(sym, exp, side, strike):
-              y, m, d = exp.split("-")
-              cp = "P" if str(side).lower().startswith("p") else "C"
-              return f"{sym}{y[2:]}{m}{d}{cp}{int(round(float(strike)*1000)):08d}"
+          # ① السلسلة الخام
+          ch = engine._alpaca_chain("TSLA", "2026-12-11")
+          if ch is None:
+              print("!! _alpaca_chain رجّعت None")
+              raise SystemExit(1)
+          print(f"TSLA 2026-12-11 → كول {len(ch.calls)} صف · بوت {len(ch.puts)} صف")
+          p = ch.puts
+          near = p[(p.strike > 345) & (p.strike < 360)]
+          for _, r in near.iterrows():
+              print(f"   بوت {r.strike:>7}  عرض {r.bid}  طلب {r.ask}  "
+                    f"IV {r.impliedVolatility}  آخر {r.lastPrice}  وقت {str(r.lastTradeDate)[:19]}")
+          print()
 
-          picks = site.get("picks", [])
-          if not picks:
-              print("لا توجد بطاقات معروضة الآن.")
-              raise SystemExit(0)
-
-          rows = [(p, occ(p["sym"], p["exp"], p["side"], p["strike"])) for p in picks]
-          syms = ",".join(s for _, s in rows)
-          print("العقود:", syms, "\n")
-
-          hdr = {"APCA-API-KEY-ID": KEY, "APCA-API-SECRET-KEY": SEC,
-                 "User-Agent": "krm-check"}
-
-          def fetch(feed):
-              u = ("https://data.alpaca.markets/v1beta1/options/quotes/latest"
-                   f"?symbols={syms}&feed={feed}")
-              try:
-                  rq = urllib.request.Request(u, headers=hdr)
-                  with urllib.request.urlopen(rq, timeout=25) as r:
-                      return json.loads(r.read().decode()).get("quotes", {}), None
-              except urllib.error.HTTPError as e:
-                  return {}, f"HTTP {e.code}: {e.read().decode()[:200]}"
-              except Exception as e:
-                  return {}, str(e)[:200]
-
-          for feed in ("indicative", "opra"):
-              q, err = fetch(feed)
-              print(f"=== feed={feed} ===")
-              if err:
-                  print("  خطأ:", err)
-                  print()
+          # ② المسار الكامل كما يمشي في الإنتاج
+          for sym in ("TSLA", "GOOG", "NVDA"):
+              rec = engine._one_option(sym)
+              if not rec:
+                  print(f"{sym}: _one_option رجّعت None")
                   continue
-              for p, s in rows:
-                  d = q.get(s)
-                  if not d:
-                      print(f"  {p['sym']:6} — لا اقتباس")
-                      continue
-                  ab, aa, ts = d.get("bp"), d.get("ap"), d.get("t", "")
-                  sa = p.get("ask")
-                  gap = f"{(aa/sa-1)*100:+.1f}%" if (aa and sa) else "—"
-                  print(f"  {p['sym']:6} {p['strike']:>7} {str(p['side']).upper()}  "
-                        f"الموقع {sa}  ألباكا عرض {ab} طلب {aa}  الفرق {gap}  وقت {ts[:19]}")
-              print()
+              print(f"{sym}: سهم {rec['spot']} · انتهاء {rec['exp']} ({rec['dte']}ي) · "
+                    f"سترايك {rec['strike']} · سبريد {rec['spread']}% · IV {rec['iv']} · "
+                    f"ستادل {rec.get('straddle')} · حركة {rec.get('move')}%")
+              ch_n = len(rec.get("_chain") or [])
+              print(f"      صفوف السلسلة المحفوظة: {ch_n}")
           PY
