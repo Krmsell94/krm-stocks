@@ -531,8 +531,27 @@ def tech_state(h):
     return st
 
 
+# ستب موقوف مؤقتاً. قياس ٣٠ نوفمبر – ٩ ديسمبر على ثمانية أيام
+# مستقلّة و٢٤ رمزاً: «استمرار صاعد» بلغ هدفه مرّتين من ثمانية عشر
+# (١١٪)، مقابل ٣٨٪ لـ«استمرار هابط». العيّنة صغيرة وكلها في سوق
+# هابط، فقد لا يصمد الحكم في سوقٍ آخر — ولذلك هو إيقاف لا حذف:
+# احذف الاسم من المجموعة ليعود كما كان.
+PAUSED_SETUPS = {"استمرار صاعد"}
+
+
 def setup_of(st):
-    """هل في السهم وضعٌ يستحق النظر؟ (اتجاه، اسم، سبب)"""
+    """هل في السهم وضعٌ يستحق النظر؟ (اتجاه، اسم، سبب)
+
+    غلافٌ يطبّق الإيقاف على كل نداء، فلا يعتمد الأمر على أن يتذكّر
+    كلُّ موضعٍ استدعاءٍ أن يفحص القائمة.
+    """
+    s = _setup_raw(st)
+    if s and s[1] in PAUSED_SETUPS:
+        return None
+    return s
+
+
+def _setup_raw(st):
     if not st or st["rsi"] is None:
         return None
     c, r = st["close"], st["rsi"]
@@ -577,9 +596,18 @@ def pick_today(recs, chains):
         same = [x for x in rows if x["s"] == side and x["e"] == r["exp"]]
         if not same:
             continue
-        pick = min(same, key=lambda x: abs(x["k"] - spot))
-        if pick.get("sp") is not None and pick["sp"] > 10:
-            continue                       # سبريد يأكل الصفقة قبل أن تبدأ
+        # عقدٌ بلا عرض ليس «عقداً سبريده مجهول»، بل عقدٌ لا أحد يشتريه
+        # منك بأي سعر. و_spread_pct تُرجع None في هذه الحالة، فكان
+        # الشرط القديم (sp is not None and sp > 10) يمرّره — يفشل
+        # مفتوحاً على أسوأ سيولة ممكنة. وأسوأ من ذلك أن _mid ترتدّ إلى
+        # الطلب وحده، فيُعرض بالطلب كاملاً وكأنه سعر سوق.
+        # نرشّح السلسلة أولاً ثم نأخذ الأقرب ممّا له سوق من جهتيه،
+        # فلا نخسر السهم كلّه لأن أقرب سترايك وحده كان نائماً.
+        live = [x for x in same
+                if x.get("sp") is not None and x["sp"] <= 10]
+        if not live:
+            continue
+        pick = min(live, key=lambda x: abs(x["k"] - spot))
         dte  = max(int(r.get("dte") or 1), 1)
         prem = float(pick["m"])
         iv   = (pick.get("iv") or r.get("iv") or 40) / 100.0
@@ -774,6 +802,11 @@ def track(picks, recs, chains):
         bid0 = c.get("b") or p["prem"]
         row = {
             "id": rid, "day": str(today), "seen": stamp,
+            # من أين جاء سعر هذا الصفّ. الصفوف المسجّلة قبل ٩ ديسمبر
+            # ٢٠٢٦ لا تحمل الحقل، وهي كلها من ياهو — متأخّرة ١٥–٢٢
+            # دقيقة. بغير هذا الحقل يصير وسيط السجلّ خليط مصدرين،
+            # ورقماً لا يعني شيئاً.
+            "src": "alpaca",
             "sym": p["sym"], "side": p["side"], "strike": p["strike"],
             "exp": p["exp"], "setup": p.get("setup"),
             "spot0": p["spot"], "prem0": p["prem"], "cost0": p.get("cost"),
