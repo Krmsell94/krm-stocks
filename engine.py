@@ -19,11 +19,115 @@ import os
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import urllib.error
+import urllib.request
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
 OUT_DIR = os.environ.get("OUT_DIR", "data")
+
+# ── مصدر أسعار العقود ──
+# ياهو تعطي سعر السهم طازجاً وسعر العقد متأخّراً ١٥–٢٢ دقيقة. قياس
+# ٩ ديسمبر على عقدين في نفس الدقيقة مقابل IBKR الرسمي:
+#   ياهو   : +14.5% و +16.0%
+#   ألباكا : +0.9% و +1.9%
+# والتأخّر ليس انحيازاً ثابتاً بل خطأ في اتجاه آخر حركة — ولأن
+# المحرّك يُطلق إشارته بعد حركة طازجة، يكون الخطأ ضدّ المشتري دائماً.
+# فأسعار العقود من ألباكا وحدها. وياهو تبقى لما هي دقيقة فيه: سعر
+# السهم وتاريخه، وعليه يقوم كشف السِتَب.
+ALPACA_KEY = os.environ.get("ALPACA_KEY", "")
+ALPACA_SECRET = os.environ.get("ALPACA_SECRET", "")
+ALPACA_FEED = os.environ.get("ALPACA_FEED", "indicative")
+ALPACA_BASE = "https://data.alpaca.markets/v1beta1/options/snapshots/"
+
+
+class _Chain:
+    """سلسلة بشكل سلسلة yfinance: calls و puts كجدولين."""
+
+    def __init__(self, calls, puts):
+        self.calls, self.puts = calls, puts
+
+
+_CHAIN_COLS = ["strike", "bid", "ask", "lastPrice",
+               "lastTradeDate", "impliedVolatility", "openInterest"]
+
+
+def _occ_parse(occ, root):
+    """TSLA261211P00352500 ← (تاريخ, جهة, سترايك)."""
+    tail = occ[len(root):]
+    if len(tail) < 15:
+        return None
+    try:
+        exp = f"20{tail[0:2]}-{tail[2:4]}-{tail[4:6]}"
+        side = tail[6].lower()
+        strike = int(tail[7:15]) / 1000.0
+    except (ValueError, IndexError):
+        return None
+    if side not in ("c", "p"):
+        return None
+    return exp, side, strike
+
+
+def _alpaca_chain(sym, exp):
+    """سلسلة ألباكا الحيّة لانتهاء واحد، بأعمدة ياهو نفسها.
+
+    تُعيد None عند أي إخفاق — ولا تسقط إلى ياهو. سعرٌ غائب أأمن من
+    سعرٍ كاذب: الكذب الصامت هو العطل الذي كُتب هذا من أجله.
+    """
+    if not (ALPACA_KEY and ALPACA_SECRET):
+        return None
+    url = (f"{ALPACA_BASE}{sym}?feed={ALPACA_FEED}&limit=1000"
+           f"&expiration_date={exp}")
+    hdr = {"APCA-API-KEY-ID": ALPACA_KEY,
+           "APCA-API-SECRET-KEY": ALPACA_SECRET,
+           "User-Agent": "krm-engine"}
+    snaps = {}
+    for _ in range(6):
+        try:
+            req = urllib.request.Request(url, headers=hdr)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                body = json.loads(r.read().decode())
+        except Exception as e:
+            print(f"  !! ألباكا {sym} {exp}: {str(e)[:120]}")
+            return None
+        snaps.update(body.get("snapshots") or {})
+        tok = body.get("next_page_token")
+        if not tok:
+            break
+        url = (f"{ALPACA_BASE}{sym}?feed={ALPACA_FEED}&limit=1000"
+               f"&expiration_date={exp}&page_token={tok}")
+
+    rows = {"c": [], "p": []}
+    for occ, s in snaps.items():
+        got = _occ_parse(occ, sym)
+        if not got:
+            continue
+        _, side, strike = got
+        q = s.get("latestQuote") or {}
+        t = s.get("latestTrade") or {}
+        bid, ask = q.get("bp"), q.get("ap")
+        if bid is None and ask is None:
+            continue
+        rows[side].append({
+            "strike": strike,
+            "bid": bid,
+            "ask": ask,
+            "lastPrice": t.get("p"),
+            "lastTradeDate": t.get("t"),
+            "impliedVolatility": s.get("impliedVolatility"),
+            "openInterest": 0,          # ليست في اللقطة، ولا يُفلتر عليها
+        })
+    if not rows["c"] and not rows["p"]:
+        return None
+
+    def _df(lst):
+        if not lst:
+            return pd.DataFrame(columns=_CHAIN_COLS)
+        return pd.DataFrame(lst).sort_values("strike").reset_index(drop=True)
+
+    return _Chain(_df(rows["c"]), _df(rows["p"]))
 
 # قائمة الأوبشن — مستقلّة عن أسهم الفرز تماماً، وهي قائمة عبدالكريم
 # نفسها في OpenMarket. أسهم كبرى عقودها عميقة، لا علاقة لها بفرز
@@ -254,9 +358,8 @@ def _one_option(sym):
     fri = [c for c in cands if c[2]]
     exp, dte = (fri[0][0], fri[0][1]) if fri else (cands[0][0], cands[0][1])
 
-    try:
-        ch = t.option_chain(exp)
-    except Exception:
+    ch = _alpaca_chain(sym, exp)
+    if ch is None:
         return None
     c, p = _atm(ch.calls, spot), _atm(ch.puts, spot)
     if c is None or p is None:
@@ -270,8 +373,10 @@ def _one_option(sym):
             continue
         try:
             d2 = (datetime.strptime(e2, "%Y-%m-%d").date() - today).days
-            ch2 = t.option_chain(e2)
-        except Exception:
+        except ValueError:
+            break
+        ch2 = _alpaca_chain(sym, e2)
+        if ch2 is None:
             break
         chain += _chain_rows(ch2, spot, e2, d2)
         break
@@ -591,9 +696,8 @@ def _chain_map(sym, exp):
     سلسلة العقد المسجَّل يوم الاثنين. ولولا هذا الطلب لانقطع
     القياس في آخر يومين — وهما أهمّ يومين في أسلوبه.
     """
-    try:
-        ch = yf.Ticker(sym).option_chain(exp)
-    except Exception:
+    ch = _alpaca_chain(sym, exp)
+    if ch is None:
         return {}
     out = {}
     for side, df in (("c", ch.calls), ("p", ch.puts)):
@@ -678,7 +782,14 @@ def track(picks, recs, chains):
             # ما تدفعه فعلاً، وما تقبضه فعلاً — لا منتصفٌ بينهما
             "ask0": ask0, "spread0": c.get("sp"),
             "last0": c.get("l"), "lmin0": c.get("lmin"),
+            # القمّة والقاع معاً. كان السجلّ يحفظ القمّة وحدها، فكان
+            # يُرى كم صعد العقد ولا يُرى كم نزل. وقاعدة الخروج نصفان —
+            # «بِع عند +X%» و«بِع عند -Y%» — فبغير القاع لا يُختبر
+            # نصفها الثاني. واختُبرت ثماني قواعد ربحٍ بلا وقف فخسرت
+            # كلّها، لأنها تقصّ الرابح وتترك الخاسر يجري. فهذا الحقل
+            # هو ما يجعل الوقف قابلاً للقياس أصلاً.
             "bid": bid0, "peak_bid": bid0, "peak_at": stamp,
+            "dip_bid": bid0, "dip_at": stamp,
             "last": c.get("l"), "peak_last": c.get("l"),
             "spot": p["spot"], "prem": p["prem"],
             "peak_spot": p["spot"], "dip_spot": p["spot"],
@@ -756,10 +867,18 @@ def track(picks, recs, chains):
             r["bid"] = round(bid, 2)
             if bid > float(r.get("peak_bid") or 0):
                 r["peak_bid"], r["peak_at"] = round(bid, 2), stamp
+            # القاع: الصفوف القديمة لا تحمل الحقل، فأوّل قراءةٍ لها
+            # تؤسّسه بدل أن تقارن بصفرٍ لا يُكسَر أبداً.
+            if r.get("dip_bid") is None or bid < float(r["dip_bid"]):
+                r["dip_bid"], r["dip_at"] = round(bid, 2), stamp
             ask0 = float(r.get("ask0") or 0)
             if ask0 > 0:
                 r["best_pct"] = round((float(r["peak_bid"]) / ask0 - 1) * 100, 1)
                 r["now_pct"]  = round((bid / ask0 - 1) * 100, 1)
+                # وأسوأ نقطة بلغها — بها وحدها يُعرف هل كان وقفٌ
+                # بنسبة معيّنة سيُضرب قبل أن يصل العقد إلى قمّته.
+                r["worst_pct"] = round((float(r["dip_bid"]) / ask0 - 1) * 100, 1)
+                r["worst_net"] = _net_pct(ask0, r["dip_bid"])
                 # والصافي بجانبه: العمولة في الجهتين. الفرق بينهما
                 # هو ما يأخذه الوسيط منك، ويكبر كلما صغر العقد.
                 r["best_net"] = _net_pct(ask0, r["peak_bid"])
