@@ -2587,7 +2587,12 @@ function paintFresh() {
     items.push('<span class="f' + cls(tm, true) + '">🗓️ عقود اليوم <b>' + _ageText(tm) + '</b></span>');
   }
   items.push('<span style="font-size:10px">'
-    + (open ? 'السوق مفتوح · العقود كل ١٠ دقائق وقد تصل متأخرة ٥ · والأسعار كل نصف ساعة · أرقام ياهو متأخرة ~١٥ دقيقة'
+    // كان هذا السطر يقول «أرقام ياهو متأخرة ~١٥ دقيقة» وهو ما عاد
+    // صحيحاً للعقود منذ ٩ ديسمبر: أسعارها من ألباكا حيّة، وقيس فرقها
+    // عن التسعيرة الرسمية بنحو ١٪ بعد أن كان ١٤.٥٪. وسطرٌ يقول لك إن
+    // سعرك متأخرٌ ربع ساعة وهو ليس كذلك ضررُه كضرر العكس.
+    + (open ? 'السوق مفتوح · أسعار العقود حيّة من ألباكا وتُحدَّث كل ١٠ دقائق '
+            + '· أسعار الأسهم كل نصف ساعة'
             : 'السوق مغلق · الأرقام من آخر إغلاق') + '</span>');
   el.innerHTML = items.join('');
 }
@@ -2906,14 +2911,25 @@ async function loadHome() {
     if (typeof loadPortfolio === 'function' && !(_portfolioTrades || []).length) await loadPortfolio();
     const open = (_portfolioTrades || []).filter(t => t.status === 'open');
     const closed = (_portfolioTrades || []).filter(t => t.status !== 'open');
-    const real = closed.reduce((s, t) => s + (Number(t.pnl) || 0), 0);
+    // المحصّل بالدولار من الحقول المخزّنة فعلاً: الدخول والإغلاق
+    // والكمية. (كنت أجمع t.pnl وهو حقلٌ لا يُكتب أصلاً، فكان الناتج
+    // صفراً دائماً مهما ربحت أو خسرت.)
+    let real = null;
+    closed.forEach(t => {
+      const e = Number(t.entry), c = Number(t.close_price), q = Number(t.qty);
+      if (isFinite(e) && isFinite(c) && isFinite(q) && q) {
+        real = (real || 0) + (c - e) * q;
+      }
+    });
     pf = { open: open.length, closed: closed.length, real };
   } catch (e) { pf = null; }
 
   out.push(_hmCard('💼 محفظتي', '<div class="hm-grid">'
     + _hmTile('مراكز مفتوحة', pf ? pf.open : '—')
     + _hmTile('صفقات مغلقة', pf ? pf.closed : '—')
-    + _hmTile('محصّل', pf ? '$' + _hmNum(pf.real) : '—', pf ? _hmCol(pf.real) : null)
+    + _hmTile('محصّل', (pf && pf.real != null) ? '$' + _hmNum(pf.real) : '—',
+              pf ? _hmCol(pf.real) : null,
+              (pf && pf.closed && pf.real == null) ? 'الكمية ناقصة' : '')
     + '</div>',
     '<button class="hm-go" onclick="switchTab(\'portfolio\',null)">فتح</button>'));
 
