@@ -2,11 +2,15 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<!-- viewport-fit=cover لازمٌ ليعمل env(safe-area-inset-*) في الشريط
-     السفلي. ولا نضع user-scalable=no: منعُ التكبير بالأصابع ضررٌ على
-     من يحتاجه، والسبب الحقيقي لقفزة iOS ليس هذا بل حجم خطّ الحقول —
-     يُعالَج في CSS أدناه. -->
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- viewport-fit=cover لازمٌ ليعمل env(safe-area-inset-*).
+     وإلغاء التكبير بطلب المالك — وهو المستخدم الوحيد لهذا الموقع.
+     ثلاثة أقفال لأن أيّاً منها وحده لا يغطّي كل حالة:
+       ١) هذا السطر — يحترمه التطبيق المثبَّت على iOS وأندرويد،
+          ويتجاهله تبويب سفاري منذ iOS 10.
+       ٢) touch-action: manipulation — يُلغي تكبير النقر المزدوج.
+       ٣) إلغاء أحداث gesture — القفل الوحيد الذي يعمل في تبويب سفاري.
+     وقفزة التركيز على الحقول تُعالَج بـ16px، وهي الأصل في الشكوى. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>KRM Stocks</title>
 <!-- تثبيت على الشاشة الرئيسية: شرط آيفون لقبول إشعارات الويب -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -153,7 +157,13 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* يُلغي تكبير النقر المزدوج، ويُسقط معه تأخير الـ300ms الذي كان
+     يجعل اللمسة تبدو بطيئة. التمرير لا يتأثّر. */
+  touch-action: manipulation;
+}
+body { touch-action: manipulation; }
 
 body {
   font-family: var(--sans);
@@ -1523,6 +1533,28 @@ button, input, select, textarea { font-family: inherit; }
     display: flex !important; gap: 6px; overflow-x: auto;
     scrollbar-width: none; padding: 10px 0 2px; margin-bottom: 2px;
   }
+
+  /* مظهر التطبيق على آيفون: جزيرة ديناميكية ٦٢ نقطة فوق وشريط
+     الإيماءة ٣٤ تحت (مقاسات ١٨ برو: ٤٠٢×٨٧٤). بلا هذا يزحف الشريط
+     العلوي تحت الجزيرة ويلتصق السفلي بشريط الإيماءة.
+     ونستعمل dvh لا vh: ١٠٠vh على iOS تحسب الشاشة بشريط العنوان
+     مخفيّاً، فتُقصّ الصفحة من أسفل عند ظهوره. */
+  body { min-height: 100dvh; }
+  .mobile-topbar {
+    padding-top: calc(10px + env(safe-area-inset-top));
+    position: sticky; top: 0; z-index: 40;
+  }
+  .bottom-nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+
+  /* التحديد بالسحب يجعل اللمس يبدو كصفحة ويب لا كتطبيق — نُبقيه في
+     الحقول وحدها حيث يلزم فعلاً. */
+  body { -webkit-user-select: none; user-select: none;
+         -webkit-tap-highlight-color: transparent; }
+  input, textarea, select, [contenteditable] {
+    -webkit-user-select: text; user-select: text;
+  }
+  /* الارتداد المطّاطي عند حافّة الصفحة من علامات المتصفّح */
+  body { overscroll-behavior-y: none; }
 }
 .subnav.on::-webkit-scrollbar { display: none; }
 .subnav-btn {
@@ -2846,6 +2878,12 @@ window.switchTab = function(tab, el) {
   else if (tab === 'home') loadHome();
   syncGroup(tab);
 };
+
+/* القفل الثالث: سفاري في تبويبٍ عادي يتجاهل إعداد التكبير في
+   viewport، فلا يبقى إلا اعتراض أحداث الإيماءة نفسها. في التطبيق
+   المثبَّت لا حاجة لهذا لأن الإعداد يُحترم، لكنه لا يضرّ. */
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
+  document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 
 /* ══════════════════════════════════════════════════════════════
    مجموعات التنقّل — طبقة فوق التبويبات، لا بديل عنها
