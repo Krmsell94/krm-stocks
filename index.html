@@ -2,7 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- viewport-fit=cover لازمٌ ليعمل env(safe-area-inset-*) في الشريط
+     السفلي. ولا نضع user-scalable=no: منعُ التكبير بالأصابع ضررٌ على
+     من يحتاجه، والسبب الحقيقي لقفزة iOS ليس هذا بل حجم خطّ الحقول —
+     يُعالَج في CSS أدناه. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KRM Stocks</title>
 <!-- تثبيت على الشاشة الرئيسية: شرط آيفون لقبول إشعارات الويب -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1508,9 +1512,76 @@ button, input, select, textarea { font-family: inherit; }
    ══════════════════════════════════════════════════════════════ */
 .bottom-nav { display: none; }
 .mobile-topbar { display: none; }
+.subnav { display: none; }
+
+/* ── الشريط الفرعي: تبويبات داخل المجموعة ── */
+.subnav.on {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  padding: 10px 0 2px; margin-bottom: 2px;
+}
+.subnav.on::-webkit-scrollbar { display: none; }
+.subnav-btn {
+  flex: 0 0 auto; padding: 7px 14px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--bg2);
+  color: var(--text2); font: inherit; font-size: 13px; cursor: pointer;
+  white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+}
+.subnav-btn:hover { color: var(--text); }
+.subnav-btn.active {
+  background: var(--card-bg); color: var(--text);
+  border-color: var(--brass); font-weight: 600;
+}
+
+/* ── الداش بورد ── */
+.hm-wait, .hm-none { color: var(--text2); font-size: 13px; padding: 10px 2px; }
+.hm-card {
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 12px;
+}
+.hm-card-h {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 10px;
+}
+.hm-card-h b { font-size: 14px; }
+.hm-go {
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: none; color: var(--text2); font: inherit; font-size: 12px; cursor: pointer;
+}
+.hm-go:hover { color: var(--text); border-color: var(--brass); }
+.hm-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px;
+}
+.hm-tile {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 10px 12px; text-align: center;
+}
+.hm-k { font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+.hm-v {
+  font-size: 19px; font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  direction: ltr; unicode-bidi: isolate;
+}
+.hm-h { font-size: 10px; color: var(--text3); margin-top: 2px; }
+.hm-rows { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.hm-row {
+  display: flex; align-items: center; gap: 10px; font-size: 13px;
+  padding: 7px 10px; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.hm-sym { font-family: var(--mono); font-weight: 600; }
+.hm-mid { color: var(--text2); flex: 1; direction: ltr; unicode-bidi: isolate; }
+.hm-amt { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.hm-note {
+  margin-top: 9px; font-size: 11.5px; color: var(--text3); line-height: 1.6;
+}
 
 @media (max-width: 700px) {
   .sidebar { display: none; }
+
+  /* iOS يكبّر الصفحة تلقائياً عند لمس أي حقلٍ خطّه أصغر من 16px،
+     ثم لا يرجّعها — وهذا هو «يكبر ويصغر» الذي يُشتكى منه، لا
+     التكبير بالأصابع. ١٦px يمنعه من أصله ويُبقي التكبير اليدوي. */
+  input, select, textarea, .dialog-input { font-size: 16px; }
 
   /* الحشو السفلي كان على .app-content وهي غير موجودة في الصفحة،
      فكانت آخر بطاقة تختفي تحت شريط التنقّل. الحاوية الحقيقية
@@ -1758,7 +1829,11 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
  
     <!-- Nav tabs -->
     <nav class="sidebar-nav">
-      <button class="nav-tab active" onclick="switchTab('foras', this)">
+      <button class="nav-tab active" onclick="switchTab('home', this)">
+        <span class="tab-icon">🏠</span>
+        <span class="tab-label">الرئيسية</span>
+      </button>
+      <button class="nav-tab" onclick="switchTab('foras', this)">
         <span class="tab-icon">🚀</span>
         <span class="tab-label">الفرص</span>
       </button>
@@ -1806,7 +1881,12 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
  
   <!-- ══ MAIN CONTENT ══ -->
   <main class="main-content">
- 
+
+    <!-- الشريط الفرعي: يُبنى من NAV_GROUPS ويظهر فقط حين تحمل
+         المجموعة أكثر من تبويب. على سطح المكتب يبقى مخفياً لأن
+         الشريط الجانبي يعرض الثمانية كاملة. -->
+    <div class="subnav" id="subNav"></div>
+
     <!-- ══ شريط السوق ══ -->
     <div class="topband" id="topband">
       <div class="clockbar">
@@ -1823,8 +1903,17 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
       </section>
     </div>
  
+    <!-- ── HOME / DASHBOARD ── -->
+    <div id="page-home" class="page active">
+      <div class="page-header">
+        <div class="page-title">🏠 الرئيسية</div>
+        <span id="homeStamp"></span>
+      </div>
+      <div id="homeBody"><div class="hm-wait">جاري التحميل…</div></div>
+    </div>
+
     <!-- ── FORAS PAGE ── -->
-    <div id="page-foras" class="page active">
+    <div id="page-foras" class="page">
       <div class="page-header">
         <div class="page-title">🚀 الفرص</div>
         <span id="lastUpdate">جاري التحميل...</span>
@@ -2017,24 +2106,25 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
 </div>
  
 <!-- ══ MOBILE BOTTOM NAV ══ -->
+<!-- خمسة أزرار تمثّل *مجموعات* لا تبويبات. كان الشريط يحمل ستة
+     تبويبات مسطّحة ناقصةً اثنين — العقود والخطة — فكانا لا يُفتحان من
+     الجوال إطلاقاً. والمجموعة تحلّ هذا بلا أن تُعاد بنية الصفحات:
+     كل صفحة تبقى كما هي، ويُضاف فوقها شريط فرعي يبدّل داخل المجموعة. -->
 <nav class="bottom-nav" id="bottomNav">
-  <button class="bottom-nav-btn active" id="bn-foras" onclick="switchTab('foras', document.querySelector('.nav-tab.active') || this); syncBottomNav('foras')">
-    <span class="bottom-nav-icon">🚀</span>الفرص
+  <button class="bottom-nav-btn active" id="bg-home" onclick="switchGroup('home')">
+    <span class="bottom-nav-icon">🏠</span>رئيسية
   </button>
-  <button class="bottom-nav-btn" id="bn-arkitaz" style="display:none" onclick="switchTab('arkitaz', document.querySelector('.nav-tab:nth-child(2)') || this); syncBottomNav('arkitaz')">
-    <span class="bottom-nav-icon">🎯</span>الارتكاز
+  <button class="bottom-nav-btn" id="bg-stocks" onclick="switchGroup('stocks')">
+    <span class="bottom-nav-icon">🚀</span>أسهم
   </button>
-  <button class="bottom-nav-btn" id="bn-mylist" onclick="switchTab('mylist', document.querySelector('.nav-tab:nth-child(3)') || this); syncBottomNav('mylist')">
-    <span class="bottom-nav-icon">⭐</span><span>قائمتي</span>
+  <button class="bottom-nav-btn" id="bg-plan" onclick="switchGroup('plan')">
+    <span class="bottom-nav-icon">🎯</span>الخطة
   </button>
-  <button class="bottom-nav-btn" id="bn-performance" onclick="switchTab('performance', document.querySelector('.nav-tab:nth-child(4)') || this); syncBottomNav('performance')">
-    <span class="bottom-nav-icon">📊</span>الأداء
-  </button>
-  <button class="bottom-nav-btn" id="bn-portfolio" onclick="switchTab('portfolio', document.querySelector('.nav-tab:nth-child(5)') || this); syncBottomNav('portfolio')">
-    <span class="bottom-nav-icon">💼</span>محفظتي
-  </button>
-  <button class="bottom-nav-btn" id="bn-calendar" onclick="switchTab('calendar', document.querySelector('.nav-tab:nth-child(6)') || this); syncBottomNav('calendar')">
+  <button class="bottom-nav-btn" id="bg-news" onclick="switchGroup('news')">
     <span class="bottom-nav-icon">📅</span>الأخبار
+  </button>
+  <button class="bottom-nav-btn" id="bg-account" onclick="switchGroup('account')">
+    <span class="bottom-nav-icon">💼</span>حسابي
   </button>
 </nav>
  
@@ -2680,11 +2770,9 @@ document.addEventListener('click', function(e) {
 });
  
 // ── Bottom nav sync ──
-window.syncBottomNav = function(tab) {
-  document.querySelectorAll('.bottom-nav-btn').forEach(b => b.classList.remove('active'));
-  const btn = document.getElementById('bn-' + tab);
-  if (btn) btn.classList.add('active');
-};
+// أزرار bn-* صارت bg-* ومجموعاتٍ، و syncGroup هي من يعلّم النشط.
+// تبقى هذه موجودة لأن أي نداء قديم باقٍ يجب ألّا يرمي خطأ.
+window.syncBottomNav = function (tab) { syncGroup(tab); };
  
 // ── Performance market switch ──
 function paintPerfLabel() {
@@ -2721,7 +2809,6 @@ window.switchTab = function(tab, el) {
   const mark = own || (el && el.classList && el.classList.contains('nav-tab') ? el : null);
   if (mark) mark.classList.add('active');
   document.getElementById('page-' + tab).classList.add('active');
-  syncBottomNav(tab);
   _lastPull = 0;                 // تبديل التبويب يعني: اجلب الآن
   if (tab === 'foras') loadForas();
   else if (tab === 'arkitaz') loadArkitaz();
@@ -2731,7 +2818,210 @@ window.switchTab = function(tab, el) {
   else if (tab === 'options') loadOptions();
   else if (tab === 'calendar') loadCalendar();
   else if (tab === 'plan') loadPlan();
+  else if (tab === 'home') loadHome();
+  syncGroup(tab);
 };
+
+/* ══════════════════════════════════════════════════════════════
+   مجموعات التنقّل — طبقة فوق التبويبات، لا بديل عنها
+   ══════════════════════════════════════════════════════════════
+   الصفحات الثماني تبقى كما هي ويبقى switchTab كما هو. المجموعة
+   مجرّد قائمة أسماء تبويبات، يُبنى منها الشريط الفرعي. فلو أُضيف
+   تبويب يوماً، يكفي اسمه هنا.                                   */
+const NAV_GROUPS = {
+  home:    { label: 'رئيسية', tabs: ['home'] },
+  stocks:  { label: 'أسهم',   tabs: ['foras', 'arkitaz', 'options'] },
+  plan:    { label: 'الخطة',  tabs: ['plan'] },
+  news:    { label: 'الأخبار', tabs: ['calendar'] },
+  account: { label: 'حسابي',  tabs: ['portfolio', 'performance', 'mylist'] },
+};
+const TAB_LABEL = {
+  home: '🏠 الرئيسية', foras: '🚀 الفرص', arkitaz: '🎯 الارتكاز',
+  options: '📈 العقود', plan: '🎯 الخطة', calendar: '📅 الأخبار',
+  portfolio: '💼 محفظتي', performance: '📊 الأداء', mylist: '⭐ قائمتي',
+};
+// آخر تبويب زاره المستخدم في كل مجموعة — فالرجوع إليها يرجع لما ترك
+const _groupLast = {};
+
+function groupOf(tab) {
+  for (const g in NAV_GROUPS) if (NAV_GROUPS[g].tabs.includes(tab)) return g;
+  return null;
+}
+
+window.switchGroup = function (g) {
+  const grp = NAV_GROUPS[g];
+  if (!grp) return;
+  // الارتكاز قد يكون مخفياً، فلا نفتح مجموعةً على تبويبٍ مخفيّ
+  const open = grp.tabs.filter(t => {
+    const b = document.querySelector('.nav-tab[onclick*="\'' + t + '\'"]');
+    return !b || b.style.display !== 'none';
+  });
+  const want = _groupLast[g] && open.includes(_groupLast[g]) ? _groupLast[g] : open[0];
+  if (want) switchTab(want, null);
+};
+
+function syncGroup(tab) {
+  const g = groupOf(tab);
+  if (g) _groupLast[g] = tab;
+  document.querySelectorAll('[id^="bg-"]').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('bg-' + g);
+  if (btn) btn.classList.add('active');
+  renderSubNav(g, tab);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   الداش بورد — أرقام المنصّة كلها في شاشة واحدة
+   ══════════════════════════════════════════════════════════════
+   كل رقمٍ هنا يُقرأ من مصدره الحيّ، ولا يُحتسب رقمٌ ثانٍ من رقم.
+   وحين يغيب مصدر، تُكتب «—» ولا يُخمَّن: شاشةٌ تعترف بما لا تعرفه
+   أنفع من شاشةٍ تملأ الفراغ.                                     */
+const _hmNum = v => (v == null || !isFinite(v)) ? '—'
+  : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const _hmPct = v => (v == null || !isFinite(v)) ? '—'
+  : (v >= 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+const _hmCol = v => (v == null || !isFinite(v)) ? 'var(--text2)'
+  : v > 0 ? 'var(--green)' : v < 0 ? 'var(--red)' : 'var(--text2)';
+
+function _hmTile(label, value, color, hint) {
+  return '<div class="hm-tile">'
+    + '<div class="hm-k">' + label + '</div>'
+    + '<div class="hm-v" style="color:' + (color || 'var(--text)') + '">' + value + '</div>'
+    + (hint ? '<div class="hm-h">' + hint + '</div>' : '')
+    + '</div>';
+}
+function _hmCard(title, inner, action) {
+  return '<section class="hm-card"><div class="hm-card-h"><b>' + title + '</b>'
+    + (action || '') + '</div>' + inner + '</section>';
+}
+
+async function loadHome() {
+  const body = document.getElementById('homeBody');
+  if (!body) return;
+  const stamp = document.getElementById('homeStamp');
+  const out = [];
+
+  // ① المحفظة الحقيقية
+  let pf = null;
+  try {
+    if (typeof loadPortfolio === 'function' && !(_portfolioTrades || []).length) await loadPortfolio();
+    const open = (_portfolioTrades || []).filter(t => t.status === 'open');
+    const closed = (_portfolioTrades || []).filter(t => t.status !== 'open');
+    const real = closed.reduce((s, t) => s + (Number(t.pnl) || 0), 0);
+    pf = { open: open.length, closed: closed.length, real };
+  } catch (e) { pf = null; }
+
+  out.push(_hmCard('💼 محفظتي', '<div class="hm-grid">'
+    + _hmTile('مراكز مفتوحة', pf ? pf.open : '—')
+    + _hmTile('صفقات مغلقة', pf ? pf.closed : '—')
+    + _hmTile('محصّل', pf ? '$' + _hmNum(pf.real) : '—', pf ? _hmCol(pf.real) : null)
+    + '</div>',
+    '<button class="hm-go" onclick="switchTab(\'portfolio\',null)">فتح</button>'));
+
+  // ② بطاقات العقود اليوم — من المصدر نفسه الذي تغذّي منه الصفحة
+  let op = null;
+  try {
+    const d = await metaDoc('today_options');
+    if (d) {
+      const picks = d.picks || [];
+      const ages = picks.map(p => p.lmin).filter(x => typeof x === 'number');
+      op = {
+        n: picks.length, scanned: d.scanned, updated: d.updated,
+        src: picks.length && picks[0].src ? picks[0].src : null,
+        lmin: ages.length ? Math.max.apply(null, ages) : null,
+        rows: picks.slice(0, 3),
+      };
+    }
+  } catch (e) { op = null; }
+
+  let opInner = '<div class="hm-grid">'
+    + _hmTile('بطاقات اليوم', op ? op.n : '—')
+    + _hmTile('رموز مُسحت', op && op.scanned != null ? op.scanned : '—')
+    + _hmTile('آخر تحديث', op && op.updated ? String(op.updated).slice(11, 16) : '—', null, 'UTC')
+    + '</div>';
+  if (op && op.rows.length) {
+    opInner += '<div class="hm-rows">' + op.rows.map(p =>
+      '<div class="hm-row"><span class="hm-sym">' + p.sym + '</span>'
+      + '<span class="hm-mid">' + p.strike + ' ' + String(p.side || '').toUpperCase() + '</span>'
+      + '<span class="hm-amt">$' + _hmNum(p.ask != null ? p.ask : p.prem) + '</span></div>').join('')
+      + '</div>';
+  } else if (op && !op.n) {
+    opInner += '<div class="hm-none">لا بطاقات الآن — وهذا ليس عطلاً.</div>';
+  }
+  out.push(_hmCard('📈 العقود', opInner,
+    '<button class="hm-go" onclick="switchTab(\'options\',null)">فتح</button>'));
+
+  // ③ سجلّ العقود — مفصولٌ بالمصدر، فخلط ياهو بألباكا يعطي وسيطاً كاذباً
+  try {
+    const rows = await metaDoc('log');
+    if (rows) {
+      const all = Array.isArray(rows) ? rows : (rows.rows || []);
+      const grp = { alpaca: [], yahoo: [] };
+      all.forEach(x => grp[x.src === 'alpaca' ? 'alpaca' : 'yahoo'].push(x));
+      const med = a => {
+        const v = a.map(x => x.best_net != null ? x.best_net : x.best_pct)
+          .filter(x => typeof x === 'number').sort((p, q) => p - q);
+        return v.length ? v[Math.floor(v.length / 2)] : null;
+      };
+      out.push(_hmCard('🧪 سجلّ العقود (ورقي)', '<div class="hm-grid">'
+        + _hmTile('بمصدر حيّ', grp.alpaca.length, null, 'ألباكا')
+        + _hmTile('وسيطها', _hmPct(med(grp.alpaca)), _hmCol(med(grp.alpaca)))
+        + _hmTile('قديمة', grp.yahoo.length, 'var(--text2)', 'ياهو — لا تُقارن')
+        + '</div>'
+        + '<div class="hm-note">الوسيطان لا يُجمعان: الصفوف القديمة مسعّرة بمصدر متأخّر ١٥–٢٢ دقيقة.</div>',
+        '<button class="hm-go" onclick="switchTab(\'performance\',null)">فتح</button>'));
+    }
+  } catch (e) { /* يُترك بلا بطاقة بدل رقمٍ مخترع */ }
+
+  // ④ الفرص — من الجدول المعروض، فهو المصدر نفسه
+  try {
+    const tb = document.querySelector('#foras-tbody, #forasBody');
+    const n = tb ? tb.querySelectorAll('tr').length : null;
+    const ready = tb ? tb.querySelectorAll('tr .badge-ready, tr .ready').length : null;
+    out.push(_hmCard('🚀 الفرص', '<div class="hm-grid">'
+      + _hmTile('السوق', _currentMarket === 'sa' ? '🇸🇦 السعودية' : '🇺🇸 أمريكا')
+      + _hmTile('معروضة', n != null && n ? n : '—')
+      + _hmTile('جاهزة', ready != null && n ? ready : '—')
+      + '</div>',
+      '<button class="hm-go" onclick="switchTab(\'foras\',null)">فتح</button>'));
+  } catch (e) { /* تُترك */ }
+
+  // ⑤ الخطة
+  try {
+    if (typeof _weekNo === 'function' && typeof PLAN_GOALS !== 'undefined') {
+      const w = _weekNo();
+      const g = PLAN_GOALS[Math.min(Math.max(w - 1, 0), PLAN_GOALS.length - 1)];
+      out.push(_hmCard('🎯 الخطة', '<div class="hm-grid">'
+        + _hmTile('الأسبوع', w)
+        + _hmTile('الهدف', g && g.title ? g.title : '—')
+        + '</div>',
+        '<button class="hm-go" onclick="switchTab(\'plan\',null)">فتح</button>'));
+    }
+  } catch (e) { /* تُترك */ }
+
+  body.innerHTML = out.join('');
+  if (stamp) {
+    const d = new Date();
+    stamp.textContent = 'حُدّثت ' + String(d.getHours()).padStart(2, '0')
+      + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+}
+window.loadHome = loadHome;
+
+function renderSubNav(g, tab) {
+  const el = document.getElementById('subNav');
+  if (!el) return;
+  const grp = NAV_GROUPS[g];
+  const open = grp ? grp.tabs.filter(t => {
+    const b = document.querySelector('.nav-tab[onclick*="\'' + t + '\'"]');
+    return !b || b.style.display !== 'none';
+  }) : [];
+  if (!grp || open.length < 2) { el.innerHTML = ''; el.classList.remove('on'); return; }
+  el.classList.add('on');
+  el.innerHTML = open.map(t =>
+    '<button class="subnav-btn' + (t === tab ? ' active' : '') + '"'
+    + ' onclick="switchTab(\'' + t + '\', null)">'
+    + (TAB_LABEL[t] || t) + '</button>').join('');
+}
  
 // ── Helpers ──
 function confColor(v) {
@@ -5277,6 +5567,9 @@ let _loadedFor = null;
 setInterval(() => {
   if (window._uid && window._uid !== _loadedFor) {
     _loadedFor = window._uid;
+    // الرئيسية هي الصفحة الأولى، فتُحمَّل أولاً. والفرص تبقى تُحمَّل
+    // لأن بطاقة الفرص في الداش بورد تقرأ من جدولها المرسوم.
+    loadHome();
     loadForas();
     refreshMyPositions();
     loadMarket();
