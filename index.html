@@ -1512,12 +1512,17 @@ button, input, select, textarea { font-family: inherit; }
    ══════════════════════════════════════════════════════════════ */
 .bottom-nav { display: none; }
 .mobile-topbar { display: none; }
-.subnav { display: none; }
+/* الشريط الفرعي لا يُعرض إلا مع الشريط السفلي، أي على الجوال وحده —
+   وعلى سطح المكتب يغني عنه الشريط الجانبي بتبويباته التسعة. */
+.subnav { display: none !important; }
 
 /* ── الشريط الفرعي: تبويبات داخل المجموعة ── */
-.subnav.on {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-  padding: 10px 0 2px; margin-bottom: 2px;
+@media (max-width: 700px),
+       (hover: none) and (pointer: coarse) and (max-width: 1024px) {
+  .subnav.on {
+    display: flex !important; gap: 6px; overflow-x: auto;
+    scrollbar-width: none; padding: 10px 0 2px; margin-bottom: 2px;
+  }
 }
 .subnav.on::-webkit-scrollbar { display: none; }
 .subnav-btn {
@@ -1575,13 +1580,28 @@ button, input, select, textarea { font-family: inherit; }
   margin-top: 9px; font-size: 11.5px; color: var(--text3); line-height: 1.6;
 }
 
-@media (max-width: 700px) {
+/* العرض وحده لا يكفي للتعرّف على الجوال. «طلب نسخة سطح المكتب» في
+   كروم يفرض عرضاً ~٩٨٠px، والوضع الأفقي على جوال كبير يتجاوز ٩٠٠ —
+   وفي الحالتين يبقى الجهاز جوالاً بيد صاحبه، فكان يُعرض له الشريط
+   الجانبي ويختفي السفلي. نسأل عن طبيعة الجهاز لا عن مقاسه:
+   pointer: coarse تعني إصبعاً لا فأرة، و hover: none تعني لا تحويم.
+   والسقف ١٠٢٤ ليبقى اللوح الكبير على الشريط الجانبي. */
+@media (max-width: 700px),
+       (hover: none) and (pointer: coarse) and (max-width: 1024px) {
   .sidebar { display: none; }
 
   /* iOS يكبّر الصفحة تلقائياً عند لمس أي حقلٍ خطّه أصغر من 16px،
      ثم لا يرجّعها — وهذا هو «يكبر ويصغر» الذي يُشتكى منه، لا
-     التكبير بالأصابع. ١٦px يمنعه من أصله ويُبقي التكبير اليدوي. */
-  input, select, textarea, .dialog-input { font-size: 16px; }
+     التكبير بالأصابع. ١٦px يمنعه من أصله ويُبقي التكبير اليدوي.
+     والمحدّد العاري `input` لا يكفي: .buy-form input و.form-grid
+     input و.dialog-input أعلى أولوية منه ووضعُها داخل @media لا
+     يرفعها، وحقلا إغلاق الصفقة يحملان 14px سطرياً. فنُطابق كل
+     المواضع صراحةً، والسطريّ يحتاج !important. */
+  input, select, textarea,
+  .buy-form input, .buy-form select,
+  .form-grid input, .form-grid select,
+  .add-portfolio-form input, .add-portfolio-form select,
+  .dialog-input { font-size: 16px !important; }
 
   /* الحشو السفلي كان على .app-content وهي غير موجودة في الصفحة،
      فكانت آخر بطاقة تختفي تحت شريط التنقّل. الحاوية الحقيقية
@@ -2914,22 +2934,34 @@ async function loadHome() {
     // المحصّل بالدولار من الحقول المخزّنة فعلاً: الدخول والإغلاق
     // والكمية. (كنت أجمع t.pnl وهو حقلٌ لا يُكتب أصلاً، فكان الناتج
     // صفراً دائماً مهما ربحت أو خسرت.)
-    let real = null;
+    // المحصّل بالدولار والريال **منفصلين**. المحفظة تحمل السوقين،
+    // وجمع ر.س إلى $ تحت علامة واحدة يضخّم الرقم أضعافاً: ‎+$20‎ مع
+    // ‎+١٢٠٠ ر.س‎ كان يُعرض $1,220.
+    const sums = {};           // us → مبلغ، sa → مبلغ
+    let skipped = 0;
     closed.forEach(t => {
       const e = Number(t.entry), c = Number(t.close_price), q = Number(t.qty);
-      if (isFinite(e) && isFinite(c) && isFinite(q) && q) {
-        real = (real || 0) + (c - e) * q;
-      }
+      if (!(isFinite(e) && isFinite(c) && isFinite(q) && q)) { skipped++; return; }
+      const mk = t.market || guessMarket(t.symbol || t.sym);
+      sums[mk] = (sums[mk] || 0) + (c - e) * q;
     });
-    pf = { open: open.length, closed: closed.length, real };
+    pf = { open: open.length, closed: closed.length, sums, skipped };
   } catch (e) { pf = null; }
 
   out.push(_hmCard('💼 محفظتي', '<div class="hm-grid">'
     + _hmTile('مراكز مفتوحة', pf ? pf.open : '—')
     + _hmTile('صفقات مغلقة', pf ? pf.closed : '—')
-    + _hmTile('محصّل', (pf && pf.real != null) ? '$' + _hmNum(pf.real) : '—',
-              pf ? _hmCol(pf.real) : null,
-              (pf && pf.closed && pf.real == null) ? 'الكمية ناقصة' : '')
+    + (function () {
+        if (!pf) return _hmTile('محصّل', '—');
+        const ks = Object.keys(pf.sums);
+        // كل عملة في خانتها. ولو سقطت صفقات لنقص الكمية، يُقال العدد
+        // صراحةً بدل أن تُطوى في رقمٍ يبدو كاملاً.
+        const hint = pf.skipped ? ('بلا كمية: ' + pf.skipped) : '';
+        if (!ks.length) return _hmTile('محصّل', '—', null, hint);
+        return ks.map(mk => _hmTile(
+          'محصّل ' + (mk === 'sa' ? '🇸🇦' : '🇺🇸'),
+          curOf(mk) + _hmNum(pf.sums[mk]), _hmCol(pf.sums[mk]), hint)).join('');
+      })()
     + '</div>',
     '<button class="hm-go" onclick="switchTab(\'portfolio\',null)">فتح</button>'));
 
@@ -2973,10 +3005,16 @@ async function loadHome() {
       const all = Array.isArray(rows) ? rows : (rows.rows || []);
       const grp = { alpaca: [], yahoo: [] };
       all.forEach(x => grp[x.src === 'alpaca' ? 'alpaca' : 'yahoo'].push(x));
+      // الوسيط الصحيح: للعدد الزوجي متوسّط الأوسطين. كان يأخذ
+      // v[len/2] دائماً، فيُرجع للمصفوفة [-5, +5] القيمةَ +5 خضراء
+      // والوسيط الحقيقي صفر — رقمٌ متحيّز للأعلى في خانةٍ تُقرأ حكماً
+      // على الاستراتيجية.
       const med = a => {
         const v = a.map(x => x.best_net != null ? x.best_net : x.best_pct)
           .filter(x => typeof x === 'number').sort((p, q) => p - q);
-        return v.length ? v[Math.floor(v.length / 2)] : null;
+        if (!v.length) return null;
+        const h = Math.floor(v.length / 2);
+        return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
       };
       out.push(_hmCard('🧪 سجلّ العقود (ورقي)', '<div class="hm-grid">'
         + _hmTile('بمصدر حيّ', grp.alpaca.length, null, 'ألباكا')
@@ -2990,13 +3028,18 @@ async function loadHome() {
 
   // ④ الفرص — من الجدول المعروض، فهو المصدر نفسه
   try {
-    const tb = document.querySelector('#foras-tbody, #forasBody');
-    const n = tb ? tb.querySelectorAll('tr').length : null;
-    const ready = tb ? tb.querySelectorAll('tr .badge-ready, tr .ready').length : null;
+    // صفحة الفرص بطاقات لا جدول، فلا وجود لـ#foras-tbody ولا لصفوف
+    // tr — كان البحث يفشل صامتاً فتُكتب «—» دائماً. والعدّادان
+    // المرسومان في الصفحة نفسها هما المصدر الصحيح.
+    const rd = document.getElementById('cnt-ready');
+    const wt = document.getElementById('cnt-watch');
+    const num = el => { const v = parseInt((el || {}).textContent, 10);
+                        return isFinite(v) ? v : null; };
+    const ready = num(rd), watch = num(wt);
     out.push(_hmCard('🚀 الفرص', '<div class="hm-grid">'
       + _hmTile('السوق', _currentMarket === 'sa' ? '🇸🇦 السعودية' : '🇺🇸 أمريكا')
-      + _hmTile('معروضة', n != null && n ? n : '—')
-      + _hmTile('جاهزة', ready != null && n ? ready : '—')
+      + _hmTile('جاهزة', ready != null ? ready : '—')
+      + _hmTile('متابعة', watch != null ? watch : '—')
       + '</div>',
       '<button class="hm-go" onclick="switchTab(\'foras\',null)">فتح</button>'));
   } catch (e) { /* تُترك */ }
@@ -3005,11 +3048,16 @@ async function loadHome() {
   try {
     if (typeof _weekNo === 'function' && typeof PLAN_GOALS !== 'undefined') {
       const w = _weekNo();
+      // PLAN_GOALS مصفوفة مصفوفات: [النصّ، السبب]. كنت أقرأ g.title
+      // وهو حقل لا وجود له، فكانت البطاقة تكتب «الهدف —» كل أسبوع.
       const g = PLAN_GOALS[Math.min(Math.max(w - 1, 0), PLAN_GOALS.length - 1)];
       out.push(_hmCard('🎯 الخطة', '<div class="hm-grid">'
         + _hmTile('الأسبوع', w)
-        + _hmTile('الهدف', g && g.title ? g.title : '—')
-        + '</div>',
+        + _hmTile('قواعد', PLAN_GOALS.length)
+        + '</div>'
+        + (Array.isArray(g) && g[0]
+            ? '<div class="hm-note"><b>' + g[0] + '</b>'
+              + (g[1] ? ' — ' + g[1] : '') + '</div>' : ''),
         '<button class="hm-go" onclick="switchTab(\'plan\',null)">فتح</button>'));
     }
   } catch (e) { /* تُترك */ }
