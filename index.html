@@ -1928,6 +1928,12 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         style="margin-top:8px;width:100%;padding:9px;background:none;border:1px solid transparent;border-radius:var(--r-sm);color:var(--text3);cursor:pointer;font-size:12.5px">
         🚪 تسجيل الخروج
       </button>
+      <!-- ختم الإصدار. بلا هذا لا يملك أحد طريقةً ليعرف أي نسخةٍ
+           أمامه إلا بالشكل، وقد أضعنا ساعةً على ذلك: ثلاث عمليات نشر
+           ناجحة والجهاز يُظهر القديم، ولا رقم يُقرأ ليُحسم الأمر. -->
+      <div id="buildStamp"
+        style="margin-top:10px;text-align:center;font-size:10.5px;color:var(--text3);
+               direction:ltr;unicode-bidi:isolate;opacity:.75"></div>
     </div>
   </aside>
  
@@ -2879,6 +2885,23 @@ window.switchTab = function(tab, el) {
   syncGroup(tab);
 };
 
+/* ختم الإصدار: تاريخ آخر تعديل للملف نفسه كما يرسله الخادم. ليس
+   رقماً نكتبه يدوياً فينسى، بل حقيقة من الشبكة — إن تطابق مع آخر
+   نشر فالنسخة وصلت، وإن تأخّر فالجهاز على ذاكرة قديمة. */
+(async () => {
+  const el = document.getElementById('buildStamp');
+  if (!el) return;
+  try {
+    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+    const lm = r.headers.get('last-modified');
+    const d = lm ? new Date(lm) : null;
+    el.textContent = d && !isNaN(d)
+      ? 'build ' + d.toISOString().slice(0, 16).replace('T', ' ') + 'Z'
+      : 'build —';
+    el.title = 'تاريخ نشر النسخة التي تراها الآن (UTC)';
+  } catch (e) { el.textContent = 'build —'; }
+})();
+
 /* القفل الثالث: سفاري في تبويبٍ عادي يتجاهل إعداد التكبير في
    viewport، فلا يبقى إلا اعتراض أحداث الإيماءة نفسها. في التطبيق
    المثبَّت لا حاجة لهذا لأن الإعداد يُحترم، لكنه لا يضرّ. */
@@ -2938,6 +2961,17 @@ function syncGroup(tab) {
    كل رقمٍ هنا يُقرأ من مصدره الحيّ، ولا يُحتسب رقمٌ ثانٍ من رقم.
    وحين يغيب مصدر، تُكتب «—» ولا يُخمَّن: شاشةٌ تعترف بما لا تعرفه
    أنفع من شاشةٍ تملأ الفراغ.                                     */
+/* تهريب HTML. الملف يبني الصفحات بـ innerHTML في ٨٦ موضعاً بلا أي
+   دالة تهريب. أغلب البيانات منك أو من محرّكك فالخطر العملي محدود،
+   لكن `history` و`paper_trades` مجموعتان عامّتان خارج users/{uid}،
+   ورموزهما تُحقن في HTML مباشرة. فإن سمحت قواعد Firestore يوماً
+   بالكتابة لأي حسابٍ مسجَّل، صار ذلك مسار حقنٍ مخزَّن.
+   هذا خطّ دفاعٍ ثانٍ، لا بديل عن القواعد. */
+const _esc = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+window._esc = _esc;
+
 const _hmNum = v => (v == null || !isFinite(v)) ? '—'
   : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const _hmPct = v => (v == null || !isFinite(v)) ? '—'
@@ -3026,9 +3060,14 @@ async function loadHome() {
     + '</div>';
   if (op && op.rows.length) {
     opInner += '<div class="hm-rows">' + op.rows.map(p =>
-      '<div class="hm-row"><span class="hm-sym">' + p.sym + '</span>'
+      '<div class="hm-row"><span class="hm-sym">' + _esc(p.sym) + '</span>'
       + '<span class="hm-mid">' + p.strike + ' ' + String(p.side || '').toUpperCase() + '</span>'
-      + '<span class="hm-amt">$' + _hmNum(p.ask != null ? p.ask : p.prem) + '</span></div>').join('')
+      // العلاوة سعر السهم الواحد، والعقد مئة سهم. كان يُعرض «$12.01»
+      // وكلفته الحقيقية $1,201 — رقمٌ يُقرأ كتكلفة وهو مئة ضعفها دونها.
+      // فنعرض الكلفة صريحةً، والعلاوة بجانبها صغيرة.
+      + '<span class="hm-amt">$' + _hmNum((p.ask != null ? p.ask : p.prem) * 100)
+      + ' <i style="opacity:.6;font-size:11px">(' + _hmNum(p.ask != null ? p.ask : p.prem)
+      + '×100)</i></span></div>').join('')
       + '</div>';
   } else if (op && !op.n) {
     opInner += '<div class="hm-none">لا بطاقات الآن — وهذا ليس عطلاً.</div>';
@@ -3503,7 +3542,7 @@ async function buildToday(rows, nReady) {
     const r = rows.filter(x => x.ready).slice(0, 5);
     const pills = r.map(x => {
       const px = x.data && x.data.close;
-      return `<span class="today-pill ok">${x.sym}${px ? ' · ' + cur + Number(px).toFixed(2) : ''}</span>`;
+      return `<span class="today-pill ok">${_esc(x.sym)}${px ? ' · ' + cur + Number(px).toFixed(2) : ''}</span>`;
     }).join('');
     items.push({
       ic: '✅',
@@ -3517,7 +3556,7 @@ async function buildToday(rows, nReady) {
       ic: '⏸️',
       tx: `<b>لا دخول اليوم</b>`
         + `<span class="today-sub">لا سهم استوفى الشروط. الانتظار قرارٌ أيضاً.</span>`
-        + near.map(x => `<span class="today-pill">${x.sym} · ينقصه ${arConds(x.miss)}</span>`).join('')
+        + near.map(x => `<span class="today-pill">${_esc(x.sym)} · ينقصه ${arConds(x.miss)}</span>`).join('')
     });
   }
 
@@ -3995,7 +4034,7 @@ function _droppedLine(picks) {
     + '<div class="td-drop-list">'
     + out.map(r => {
         const n = r.now_pct;
-        return '<span class="td-chip">' + r.sym + ' ' + r.strike + ' ' + _side(r.side)
+        return '<span class="td-chip">' + _esc(r.sym) + ' ' + r.strike + ' ' + _side(r.side)
           + (n != null ? ' · <b class="' + (n >= 0 ? 'up' : 'dn') + '">'
               + (n >= 0 ? '+' : '') + n + '%</b>' : '') + '</span>';
       }).join('')
@@ -4101,7 +4140,7 @@ function paintOptLog() {
     // نائم ليست سعراً تستطيع أنت التنفيذ عنده.
     const stale = r.lmin0 != null && r.lmin0 > 20;
     h += '<tr>'
-      + '<td><span class="lg-s">' + r.sym + '</span> '
+      + '<td><span class="lg-s">' + _esc(r.sym) + '</span> '
         + '<span class="lg-k">' + r.strike + ' ' + _side(r.side) + ' · ' + r.exp + '</span></td>'
       + '<td class="lg-k">' + _ksa(r.seen) + '</td>'
       + '<td>$' + (r.ask0 != null ? r.ask0 : '—')

@@ -703,11 +703,21 @@ def _net_pct(ask0, exit_px):
 
 
 def _load_log():
+    # كان أي إخفاق هنا يُرجع [] فيُعاد بناء الملف من صفوف اليوم وحدها
+    # — أي يُمحى القياس كلّه بصمت لأن كتابةً سابقة انقطعت أو تلف سطر.
+    # «غير موجود» شيء، و«موجودٌ لا يُقرأ» شيء آخر: الأول بداية طبيعية،
+    # والثاني يجب أن يُسقط الحفظ لا أن يستبدل البيانات بالفراغ.
+    # و track ملفوفة عند مناديها، فالفشل هنا لا يمسّ البطاقات.
+    path = os.path.join(OUT_DIR, "log.json")
     try:
-        with open(os.path.join(OUT_DIR, "log.json"), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             rows = json.load(f).get("rows") or []
-    except Exception:
+    except FileNotFoundError:
         return []
+    except Exception as e:
+        print(f"  ⛔ السجل موجود ولا يُقرأ ({str(e)[:50]}) — "
+              f"أُوقف الحفظ حمايةً لما فيه")
+        raise
     # صفوف ما قبل حساب العرض/الطلب قيست بمنتصف السعر، فأرقامها
     # أحسن من الواقع بنقاط. خلطها بما بعدها يفسد الوسيط ويعطي
     # بعد شهرين جواباً أجمل من الحقيقة — وحذفها أصدق من بقائها.
@@ -743,15 +753,24 @@ def _chain_map(sym, exp):
 
 
 def _chain_rows_one(r, side, exp, dte):
-    """صفّ واحد بصيغة السلسلة — يُعيد قائمة فارغة إن لم يصلح."""
+    """صفّ واحد بصيغة السلسلة — يُعيد قائمة فارغة إن لم يصلح.
+
+    العقد المحتضر يجب أن يبقى في السلسلة. كان يُحذف عند m <= 0.01،
+    فيختفي من التتبّع ويتجمّد صفّه في السجلّ على آخر سعرٍ غير صفري —
+    فتُسجَّل الخسارة الكاملة −0.9% بدل −100%. وعلى هذا السجلّ تُعاير
+    قواعد الوقف، فالخلل يفسد القياس لا العرض.
+    ولا خطر على الاختيار: مرشّح السبريد يرفض بلا عرضٍ أصلاً.
+    """
     m = _mid(r.get("bid"), r.get("ask"))
-    if m is None or m <= 0.01:
+    if m is None:
         return []
 
     def _f(x):
+        """الصفر سعرٌ صحيح هنا ومعناه: لا مشتريَ بأي ثمن.
+        كان `v > 0` يحوّله إلى None فيُعامَل كغياب بيانات."""
         try:
             v = float(x)
-            return round(v, 2) if np.isfinite(v) and v > 0 else None
+            return round(v, 2) if np.isfinite(v) and v >= 0 else None
         except (TypeError, ValueError):
             return None
 
@@ -798,8 +817,10 @@ def track(picks, recs, chains):
         if rid in by_id:
             continue
         c = _find_row(chains, {}, p["sym"], p["exp"], p["side"], p["strike"]) or {}
-        ask0 = c.get("a") or p["prem"]
-        bid0 = c.get("b") or p["prem"]
+        # `or` يبتلع الصفر، فعرضٌ صفريّ كان يُسجَّل بقيمة العلاوة —
+        # أي يُقيَّد دخولٌ بسعرٍ لا وجود له.
+        ask0 = c["a"] if c.get("a") is not None else p["prem"]
+        bid0 = c["b"] if c.get("b") is not None else p["prem"]
         row = {
             "id": rid, "day": str(today), "seen": stamp,
             # من أين جاء سعر هذا الصفّ. الصفوف المسجّلة قبل ٩ ديسمبر
@@ -895,7 +916,7 @@ def track(picks, recs, chains):
             r["prem"] = c["m"]
             if float(c["m"]) > float(r.get("peak_prem") or 0):
                 r["peak_prem"] = c["m"]
-        if c.get("b"):
+        if c.get("b") is not None:
             bid = float(c["b"])
             r["bid"] = round(bid, 2)
             if bid > float(r.get("peak_bid") or 0):
