@@ -169,15 +169,15 @@ body { touch-action: manipulation; }
    كل أيقونة <use> على sprite واحد في أعلى الصفحة. الحجم بـem فتكبر
    وتصغر مع النصّ المجاور، واللون currentColor فتتبع الهوية والنهار
    والليل بلا نسخة ثانية — وهو ما لم يكن ممكناً مع الإيموجي. */
-.ic {
+svg.ic {
   width: 1.15em; height: 1.15em; flex: none;
   vertical-align: -0.17em; color: inherit;
   transition: color .2s cubic-bezier(.22,.61,.36,1);
 }
-.tab-icon .ic, .bottom-nav-icon .ic { width: 1em; height: 1em; vertical-align: 0; }
+.tab-icon svg.ic, .bottom-nav-icon svg.ic { width: 1em; height: 1em; vertical-align: 0; }
 .nav-tab .tab-icon { font-size: 19px; display: grid; place-items: center; }
-.empty-icon .ic { width: 34px; height: 34px; }
-.page-title .ic { width: .92em; height: .92em; vertical-align: -0.1em; }
+.empty-icon svg.ic { width: 34px; height: 34px; }
+.page-title svg.ic { width: .92em; height: .92em; vertical-align: -0.1em; }
 .ic-up { color: var(--green); } .ic-dn { color: var(--red); }
 
 /* ═══ نظام الحركة ═══
@@ -185,8 +185,9 @@ body { touch-action: manipulation; }
 
 /* وميض الصفّ عند تغيّر السعر — تلمحه بطرف عينك دون أن تقرأ */
 .flash { position: relative; }
+.flash { isolation: isolate; }
 .flash::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
   border-radius: inherit; opacity: 0;
   transition: opacity .62s cubic-bezier(.22,.61,.36,1);
 }
@@ -198,7 +199,9 @@ body { touch-action: manipulation; }
   width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 .pulse::after {
   content: ""; position: absolute; inset: -4px; border-radius: 50%;
-  border: 1.5px solid var(--green); animation: krm-ring 2.1s cubic-bezier(.22,.61,.36,1) infinite;
+  border: 1.5px solid var(--green);
+  animation: krm-ring 2.1s cubic-bezier(.22,.61,.36,1) infinite;
+  animation-delay: inherit;
 }
 @keyframes krm-ring {
   0%   { transform: scale(.55); opacity: .85 }
@@ -217,14 +220,14 @@ body { touch-action: manipulation; }
 @keyframes krm-sweep { 100% { transform: translateX(100%) } }
 
 /* ارتداد اللمس على التنقّل */
-.nav-tab:active .ic, .bottom-nav-btn:active .ic { transform: scale(.88); }
-.nav-tab .ic, .bottom-nav-btn .ic {
+.nav-tab:active svg.ic, .bottom-nav-btn:active svg.ic { transform: scale(.88); }
+.nav-tab svg.ic, .bottom-nav-btn svg.ic {
   transition: transform .26s cubic-bezier(.22,.61,.36,1), color .2s;
 }
-.nav-tab.active .ic, .bottom-nav-btn.active .ic { transform: translateY(-1px) scale(1.05); }
+.nav-tab.active svg.ic, .bottom-nav-btn.active svg.ic { transform: translateY(-1px) scale(1.05); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ic, .flash::after, .pulse::after, .sk::after { animation: none !important; transition: none !important; }
+  svg.ic, .flash::after, .pulse::after, .sk::after { animation: none !important; transition: none !important; }
 }
 
 
@@ -1854,7 +1857,7 @@ button, input, select, textarea { font-family: inherit; }
 <!-- ══ LOGIN OVERLAY ══ -->
 <div id="loginOverlay" style="display:flex;position:fixed;inset:0;z-index:9999;background:var(--bg);align-items:center;justify-content:center;padding:24px;">
   <div style="background:var(--card-bg);border:1px solid var(--border);border-top:2px solid var(--brass);border-radius:var(--r-xl);padding:40px 34px 34px;width:360px;max-width:100%;box-shadow:var(--shadow-pop);text-align:center;">
-    <div style="font-size:28px;margin-bottom:12px;opacity:.75"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></div>
+    <div style="font-size:28px;margin-bottom:12px;opacity:.75"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg></div>
     <div style="font-family:var(--mono);font-size:19px;font-weight:600;letter-spacing:.09em;color:var(--text);margin-bottom:6px">KRM Stocks</div>
     <div style="font-size:12.5px;color:var(--text3);margin-bottom:30px">تسجيل الدخول</div>
     <input id="loginEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="email"
@@ -1895,7 +1898,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
 <div id="app" style="display:none">
 <!-- ══ MOBILE TOP BAR ══ -->
 <div class="mobile-topbar">
-  <div class="mobile-logo"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> KRM</div>
+  <div class="mobile-logo"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg> KRM</div>
   <div class="mobile-controls">
     <div class="market-picker" id="marketPickerMobile">
       <button class="market-picker-btn" id="marketPickerBtnMobile" onclick="toggleMarketDropdownMobile()">
@@ -1910,7 +1913,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         </div>
       </div>
     </div>
-    <button class="theme-toggle" onclick="toggleTheme()" style="width:auto;padding:7px 11px;font-size:13px">
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي" style="width:auto;padding:7px 11px;font-size:13px">
       <span id="themeIconMobile"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>
     </button>
     <button onclick="if(window._signOut)window._signOut()" title="تسجيل الخروج"
@@ -1925,7 +1928,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
   <!-- ══ SIDEBAR ══ -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <div class="sidebar-logo"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> <span>KRM</span></div>
+      <div class="sidebar-logo"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg> <span>KRM</span></div>
     </div>
  
     <!-- Market selector -->
@@ -2257,7 +2260,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <div id="detailSymbol"></div>
     <div class="detail-actions">
       <button class="btn-buy" id="btnBuyDetail" onclick="detailBuy()"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg> شراء</button>
-      <a id="detailTvLink" class="btn-tv-link" target="_blank"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> TradingView</a>
+      <a id="detailTvLink" class="btn-tv-link" target="_blank"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg> TradingView</a>
     </div>
   </div>
  
@@ -2713,7 +2716,7 @@ function paintFresh() {
     // صحيحاً للعقود منذ ٩ ديسمبر: أسعارها من ألباكا حيّة، وقيس فرقها
     // عن التسعيرة الرسمية بنحو ١٪ بعد أن كان ١٤.٥٪. وسطرٌ يقول لك إن
     // سعرك متأخرٌ ربع ساعة وهو ليس كذلك ضررُه كضرر العكس.
-    + (open ? '<span class="pulse"></span> السوق مفتوح · أسعار العقود حيّة من ألباكا وتُحدَّث كل ١٠ دقائق '
+    + (open ? '<span class="pulse" style="animation-delay:' + (-(Date.now() % 2100)) + 'ms"></span> السوق مفتوح · أسعار العقود حيّة من ألباكا وتُحدَّث كل ١٠ دقائق '
             + '· أسعار الأسهم كل نصف ساعة'
             : 'السوق مغلق · الأرقام من آخر إغلاق') + '</span>');
   el.innerHTML = items.join('');
@@ -2831,16 +2834,26 @@ async function waitForUID() {
 }
  
 // ── Theme ──
+// أيقونة الثيم موجودة مرّتين: في الشريط الجانبي وفي شريط الجوال.
+// الثانية لم تكن تُحدَّث قطّ — خلل سابق لتغيير الأيقونات — فظلّ
+// القمر قمراً في الوضعين على الجوال.
+function _themeIcon(name) {
+  const html = '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  ['themeIcon', 'themeIconMobile'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  });
+}
 window.toggleTheme = function() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   if (isDark) {
     document.documentElement.removeAttribute('data-theme');
-    document.getElementById('themeIcon').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>';
+    _themeIcon('moon');
     document.getElementById('themeLabel').textContent = 'ليلي';
     localStorage.setItem('theme', 'light');
   } else {
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('themeIcon').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>';
+    _themeIcon('sun');
     document.getElementById('themeLabel').textContent = 'نهاري';
     localStorage.setItem('theme', 'dark');
   }
@@ -2848,7 +2861,7 @@ window.toggleTheme = function() {
 (function() {
   if (localStorage.getItem('theme') === 'dark') {
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('themeIcon').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>';
+    _themeIcon('sun');
     document.getElementById('themeLabel').textContent = 'نهاري';
   }
 })();
@@ -2987,7 +3000,7 @@ const NAV_GROUPS = {
 };
 const TAB_LABEL = {
   home: '<svg class="ic" aria-hidden="true"><use href="#i-home"/></svg> الرئيسية', foras: '<svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> الفرص', arkitaz: '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الارتكاز',
-  options: '<svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> العقود', plan: '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الخطة', calendar: '<svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> الأخبار',
+  options: '<svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg> العقود', plan: '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الخطة', calendar: '<svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> الأخبار',
   portfolio: '<svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg> محفظتي', performance: '<svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> الأداء', mylist: '<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> قائمتي',
 };
 // آخر تبويب زاره المستخدم في كل مجموعة — فالرجوع إليها يرجع لما ترك
@@ -3140,7 +3153,7 @@ async function loadHome() {
   } else if (op && !op.n) {
     opInner += '<div class="hm-none">لا بطاقات الآن — وهذا ليس عطلاً.</div>';
   }
-  out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> العقود', opInner,
+  out.push(_hmCard('<svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg> العقود', opInner,
     '<button class="hm-go" onclick="switchTab(\'options\',null)">فتح</button>'));
 
   // ③ سجلّ العقود — مفصولٌ بالمصدر، فخلط ياهو بألباكا يعطي وسيطاً كاذباً
@@ -3225,8 +3238,6 @@ async function loadHome() {
     const el = body.querySelector('[data-k="' + CSS.escape(k) + '"]');
     if (!el) return;
     const cls = now[k] > was ? 'f-up' : 'f-dn';
-    el.classList.remove('f-up', 'f-dn');
-    void el.offsetWidth;              // يُجبر إعادة الحساب فتُعاد الحركة
     el.classList.add(cls);
     setTimeout(() => el.classList.remove(cls), 60);
   });
@@ -3434,7 +3445,7 @@ function buildArkitazCard(symbol, data, market) {
   const rsiLabel = rsi ? rsi.toFixed(1) : '—';
   const rsiCol = rsiColor(rsi);
  
-  const checkIcon = (ok) => ok ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>' : (ok === false ? '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-ring"/></svg>');
+  const checkIcon = (ok) => ok ? '<svg class="ic ic-up" aria-hidden="true"><use href="#i-ok"/></svg>' : (ok === false ? '<svg class="ic ic-dn" aria-hidden="true"><use href="#i-no"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-ring"/></svg>');
  
   // الجاهزية تُقرأ من الفارز وحده. تعريف ثانٍ هنا كان يسبب تناقض
   // الشارة مع القسم تماماً كما حدث في الفرص قبل.
@@ -3644,7 +3655,7 @@ async function buildToday(rows, nReady) {
   } else {
     const near = rows.slice(0, 3);
     items.push({
-      ic: '⏸️',
+      ic: '<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>',
       tx: `<b>لا دخول اليوم</b>`
         + `<span class="today-sub">لا سهم استوفى الشروط. الانتظار قرارٌ أيضاً.</span>`
         + near.map(x => `<span class="today-pill">${_esc(x.sym)} · ينقصه ${arConds(x.miss)}</span>`).join('')
@@ -3685,7 +3696,7 @@ async function buildToday(rows, nReady) {
   const fresh = freshToday(mk, rows.map(r => r.sym));
   if (fresh.length) {
     items.push({
-      ic: '🆕',
+      ic: '<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>',
       tx: `<b>${fresh.length === 1 ? 'سهم جديد في القائمة' : fresh.length + ' أسهم جديدة في القائمة'}</b>`
         + `<span class="today-sub">لم تكن موجودة آخر مرة فتحت الموقع فيها.</span>`
         + fresh.slice(0, 8).map(s => `<span class="today-pill">${s}</span>`).join('')
@@ -4548,7 +4559,7 @@ window.enableNotifs = async function() {
   paintNotifyBtn();
   if (ok) {
     try {
-      new Notification('تم التفعيل <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>', { body: 'سأنبّهك عند اختراق وقف أو بلوغ هدف، والموقع مغلق.' });
+      new Notification('تم التفعيل ✅', { body: 'سأنبّهك عند اختراق وقف أو بلوغ هدف، والموقع مغلق.' });
     } catch (e) {}
   }
 };
@@ -4963,7 +4974,7 @@ function renderPerfTable(trades, tbody) {
         t.status === 'open' ? 'بانتظار الهدف أو الوقف'
         : (t.outcome === 'target' ? '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> هدف'
            : t.outcome === 'stop' ? '<svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> وقف'
-           : t.outcome === 'expired' ? '⌛ انتهت المدة' : 'مغلقة')
+           : t.outcome === 'expired' ? '<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> انتهت المدة' : 'مغلقة')
       }</td>
     `;
     tbody.appendChild(tr);
@@ -5649,13 +5660,13 @@ function openDetail(symbol, data, market, source = 'foras') {
         <div style="font-size:10px;color:var(--text2)">${rsiOk ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> في المنطقة المثالية 23-27' : rsi < 23 ? '<svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> منخفض جداً' : rsi > 35 ? '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg> فوق المستهدف' : '<svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg> قريب'}</div>
       </div>
       <div class="layer-card">
-        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> MACD</div>
-        <div class="layer-val" style="color:${data.macd_improving ? 'var(--green)' : 'var(--text2)'}">${data.macd_improving ? '↗️' : '—'}</div>
+        <div class="layer-name"><svg class="ic ic-up" aria-hidden="true"><use href="#i-up"/></svg> MACD</div>
+        <div class="layer-val" style="color:${data.macd_improving ? 'var(--green)' : 'var(--text2)'}">${data.macd_improving ? '<svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>' : '—'}</div>
         <div style="font-size:10px;color:var(--text2)">${data.macd_improving ? 'يتحسن <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>' : 'ينتظر تأكيد'}</div>
       </div>
       <div class="layer-card">
-        <div class="layer-name">〽️ المتوسطات</div>
-        <div class="layer-val" style="color:${data.ma_recovering ? 'var(--green)' : 'var(--text2)'}">${data.ma_recovering ? '↗️' : '↘️'}</div>
+        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> المتوسطات</div>
+        <div class="layer-val" style="color:${data.ma_recovering ? 'var(--green)' : 'var(--text2)'}">${data.ma_recovering ? '<svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>'}</div>
         <div style="font-size:10px;color:var(--text2)">${data.ma_recovering ? 'يستعيد <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>' : 'تحت المتوسطات'}</div>
       </div>
     `;
@@ -5749,7 +5760,7 @@ window.saveBuyDetail = async function() {
     document.getElementById('buyPriceD').value = '';
     document.getElementById('buyQtyD').value = '';
   } catch(err) {
-    document.getElementById('saveIndicator').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg> ' + err.message;
+    document.getElementById('saveIndicator').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg> ' + _esc(err.message);
   }
 };
  
