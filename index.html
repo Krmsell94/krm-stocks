@@ -164,6 +164,9 @@ html {
   touch-action: manipulation;
 }
 body { touch-action: manipulation; }
+.build-stamp-m { display: none; margin: 18px 0 6px; text-align: center;
+  font-size: 11px; color: var(--text3); direction: ltr;
+  unicode-bidi: isolate; opacity: .75; }
 
 /* ═══ نظام الأيقونات ═══
    كل أيقونة <use> على sprite واحد في أعلى الصفحة. الحجم بـem فتكبر
@@ -1687,6 +1690,7 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 700px),
        (hover: none) and (pointer: coarse) and (max-width: 1024px) {
   .sidebar { display: none; }
+  .build-stamp-m { display: block; }
 
   /* iOS يكبّر الصفحة تلقائياً عند لمس أي حقلٍ خطّه أصغر من 16px،
      ثم لا يرجّعها — وهذا هو «يكبر ويصغر» الذي يُشتكى منه، لا
@@ -2035,6 +2039,10 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <span id="homeStamp"></span>
       </div>
       <div id="homeBody"><div class="hm-card"><div class="sk" style="width:38%"></div><div class="sk" style="width:84%"></div><div class="sk" style="width:60%"></div></div><div class="hm-card"><div class="sk" style="width:44%"></div><div class="sk" style="width:76%"></div></div></div>
+      <!-- الختم نفسه لواجهة الجوال. الأصلي في الشريط الجانبي،
+           والشريط مخفي على الجوال — فكان الختم غائباً عن الجهاز
+           الذي وُضع من أجله. -->
+      <div class="build-stamp-m" data-build></div>
     </div>
 
     <!-- ── FORAS PAGE ── -->
@@ -2966,17 +2974,20 @@ window.switchTab = function(tab, el) {
    رقماً نكتبه يدوياً فينسى، بل حقيقة من الشبكة — إن تطابق مع آخر
    نشر فالنسخة وصلت، وإن تأخّر فالجهاز على ذاكرة قديمة. */
 (async () => {
-  const el = document.getElementById('buildStamp');
-  if (!el) return;
+  const els = document.querySelectorAll('#buildStamp, [data-build]');
+  if (!els.length) return;
+  const put = t => els.forEach(el => {
+    el.textContent = t;
+    el.title = 'تاريخ نشر النسخة التي تراها الآن (UTC)';
+  });
   try {
     const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
     const lm = r.headers.get('last-modified');
     const d = lm ? new Date(lm) : null;
-    el.textContent = d && !isNaN(d)
+    put(d && !isNaN(d)
       ? 'build ' + d.toISOString().slice(0, 16).replace('T', ' ') + 'Z'
-      : 'build —';
-    el.title = 'تاريخ نشر النسخة التي تراها الآن (UTC)';
-  } catch (e) { el.textContent = 'build —'; }
+      : 'build —');
+  } catch (e) { put('build —'); }
 })();
 
 /* القفل الثالث: سفاري في تبويبٍ عادي يتجاهل إعداد التكبير في
