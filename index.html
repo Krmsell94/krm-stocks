@@ -165,6 +165,69 @@ html {
 }
 body { touch-action: manipulation; }
 
+/* ═══ نظام الأيقونات ═══
+   كل أيقونة <use> على sprite واحد في أعلى الصفحة. الحجم بـem فتكبر
+   وتصغر مع النصّ المجاور، واللون currentColor فتتبع الهوية والنهار
+   والليل بلا نسخة ثانية — وهو ما لم يكن ممكناً مع الإيموجي. */
+.ic {
+  width: 1.15em; height: 1.15em; flex: none;
+  vertical-align: -0.17em; color: inherit;
+  transition: color .2s cubic-bezier(.22,.61,.36,1);
+}
+.tab-icon .ic, .bottom-nav-icon .ic { width: 1em; height: 1em; vertical-align: 0; }
+.nav-tab .tab-icon { font-size: 19px; display: grid; place-items: center; }
+.empty-icon .ic { width: 34px; height: 34px; }
+.page-title .ic { width: .92em; height: .92em; vertical-align: -0.1em; }
+.ic-up { color: var(--green); } .ic-dn { color: var(--red); }
+
+/* ═══ نظام الحركة ═══
+   كل حركة هنا تنقل معلومة. ما لا يقول شيئاً لم يُكتب. */
+
+/* وميض الصفّ عند تغيّر السعر — تلمحه بطرف عينك دون أن تقرأ */
+.flash { position: relative; }
+.flash::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border-radius: inherit; opacity: 0;
+  transition: opacity .62s cubic-bezier(.22,.61,.36,1);
+}
+.flash.f-up::after { background: var(--green); opacity: .13; transition: opacity 0s; }
+.flash.f-dn::after { background: var(--red);   opacity: .13; transition: opacity 0s; }
+
+/* نبضة السوق المفتوح */
+.pulse { position: relative; display: inline-block;
+  width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.pulse::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 1.5px solid var(--green); animation: krm-ring 2.1s cubic-bezier(.22,.61,.36,1) infinite;
+}
+@keyframes krm-ring {
+  0%   { transform: scale(.55); opacity: .85 }
+  70%,100% { transform: scale(1.5); opacity: 0 }
+}
+
+/* هيكل التحميل — يُظهر شكل المحتوى قبل وصوله فلا تهتزّ الصفحة */
+.sk { height: 13px; border-radius: 5px; background: var(--bg2);
+      position: relative; overflow: hidden; margin: 9px 0; }
+.sk::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent,
+              color-mix(in srgb, var(--brass) 17%, transparent), transparent);
+  animation: krm-sweep 1.5s infinite;
+}
+@keyframes krm-sweep { 100% { transform: translateX(100%) } }
+
+/* ارتداد اللمس على التنقّل */
+.nav-tab:active .ic, .bottom-nav-btn:active .ic { transform: scale(.88); }
+.nav-tab .ic, .bottom-nav-btn .ic {
+  transition: transform .26s cubic-bezier(.22,.61,.36,1), color .2s;
+}
+.nav-tab.active .ic, .bottom-nav-btn.active .ic { transform: translateY(-1px) scale(1.05); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ic, .flash::after, .pulse::after, .sk::after { animation: none !important; transition: none !important; }
+}
+
+
 body {
   font-family: var(--sans);
   background: var(--bg);
@@ -1786,11 +1849,12 @@ button, input, select, textarea { font-family: inherit; }
 </style>
 </head>
 <body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.2 12 3.6l8.4 6.6V20a1 1 0 0 1-1 1H4.6a1 1 0 0 1-1-1Z"/><path d="M9.4 21v-6.2h5.2V21"/></symbol><symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6.4 16.6v-4.2M10.8 16.6V7.4M15.2 16.6v-6.4M19.6 16.6V4.8"/></symbol><symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".9" fill="currentColor" stroke="none"/></symbol><symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="5.2" width="17.2" height="15.4" rx="2.2"/><path d="M3.4 10h17.2M8.3 3.4v3.4M15.7 3.4v3.4"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.2a2 2 0 0 1 2-2h13.2a2 2 0 0 1 2 2v9.6a2 2 0 0 1-2 2H5.4a2 2 0 0 1-2-2Z"/><path d="M3.4 10.6h5a1.6 1.6 0 0 1 0 3.2h-5"/></symbol><symbol id="i-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5v-4M9.3 18.5v-8M14.7 18.5v-11M20 18.5v-6"/><circle cx="9.3" cy="7.4" r="1.6"/></symbol><symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 3.6 7.8 12 12.2l8.4-4.4Z"/><path d="M3.6 12.6 12 17l8.4-4.4M3.6 17 12 21.4 20.4 17"/></symbol><symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.5 5.9.8-4.3 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.5 9.9l5.9-.8Z"/></symbol><symbol id="i-anchor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.2" r="2.1"/><path d="M12 7.3v13.1M5.2 13.4a6.8 6.8 0 0 0 13.6 0M3.6 13.4h3.2M17.2 13.4h3.2"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17.2a8.6 8.6 0 1 1 16 0"/><path d="M12 17.2 16.1 10"/><circle cx="12" cy="17.2" r="1.3" fill="currentColor" stroke="none"/></symbol><symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9.6a6 6 0 1 0-12 0c0 5.1-2 6.6-2 6.6h16s-2-1.5-2-6.6Z"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></symbol><symbol id="i-bellOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 5.3A6 6 0 0 1 18 9.6c0 2.2.4 3.8.8 4.8M5.6 9a6 6 0 0 0 .4 2.2c0 2.6-2 4.4-2 4.4h12.6"/><path d="M13.7 20a2 2 0 0 1-3.4 0M3.6 3.6l16.8 16.8"/></symbol><symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m8.3 12.2 2.6 2.6 4.8-5.2"/></symbol><symbol id="i-no" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/></symbol><symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.3 21 19.4H3Z"/><path d="M12 10v4.2M12 17.1v.1"/></symbol><symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M9.2 9.2h5.6v5.6H9.2Z"/></symbol><symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 12S6 5.9 12 5.9 21.4 12 21.4 12 18 18.1 12 18.1 2.6 12 2.6 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.1V12l3.3 2"/></symbol><symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 16.6 9.6 10.8l3.6 3.6 6.9-6.9"/><path d="M14.9 7.5h5.2v5.2"/></symbol><symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 7.4 9.6 13.2l3.6-3.6 6.9 6.9"/><path d="M14.9 16.5h5.2v-5.2"/></symbol><symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.6" cy="19.4" r="1.5"/><circle cx="17.4" cy="19.4" r="1.5"/><path d="M2.8 3.8h2.6l2.4 11.2h11l2.4-8H6.4"/></symbol><symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.3A8.5 8.5 0 1 1 9.7 3.5a6.8 6.8 0 0 0 10.8 10.8Z"/></symbol><symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.6v2.3M12 19.1v2.3M4.4 4.4l1.6 1.6M18 18l1.6 1.6M2.6 12h2.3M19.1 12h2.3M4.4 19.6 6 18M18 6l1.6-1.6"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 12.8h4.4l1.4 2.6h5.6l1.4-2.6h4.4"/><path d="M5.6 4.6h12.8l2.2 8.2v4.6a2 2 0 0 1-2 2H5.4a2 2 0 0 1-2-2v-4.6Z"/></symbol><symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 6.6h12M8.4 12h12M8.4 17.4h12"/><path d="M4 6.6h.1M4 12h.1M4 17.4h.1"/></symbol><symbol id="i-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.6h11.4v13.8H5.4a1.4 1.4 0 0 1-1.4-1.4Z"/><path d="M15.4 9.2H19a1 1 0 0 1 1 1v7.8a1.4 1.4 0 0 1-1.4 1.4h-3.2"/><path d="M6.6 8.8h6.2M6.6 12h6.2M6.6 15.2h4"/></symbol><symbol id="i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 20.4H5.4a1.6 1.6 0 0 1-1.6-1.6V5.2a1.6 1.6 0 0 1 1.6-1.6h4.2"/><path d="M15.6 16.4 20 12l-4.4-4.4M20 12H9.2"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 2.8 4.6 13.6h6.4l-.4 7.6 8.8-10.8h-6.4Z"/></symbol><symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6.4" width="18.4" height="11.2" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.2 9.6h.1M17.8 14.4h.1"/></symbol><symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 3.4h5.2M10.4 3.4v6L5.2 18.4a1.6 1.6 0 0 0 1.4 2.4h10.8a1.6 1.6 0 0 0 1.4-2.4L13.6 9.4v-6"/><path d="M7.8 14.6h8.4"/></symbol><symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c3.6 0 6.2-2.4 6.2-5.8 0-4-3.4-5.6-3.4-9.4-2.2 1-3 3-3 4.8-1-.6-1.4-1.8-1.4-3C8.2 9 5.8 11.4 5.8 15.2 5.8 18.6 8.4 21 12 21Z"/></symbol><symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 4.6a1.6 1.6 0 0 1 1.6-1.6h12.4a1 1 0 0 1 1 1v14.4H6a1.6 1.6 0 0 0-1.6 1.6Z"/><path d="M4.4 19a1.6 1.6 0 0 0 1.6 1.6h13.4"/></symbol><symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 11.2V4.8a1.2 1.2 0 0 1 1.2-1.2h6.4a1.2 1.2 0 0 1 .86.36l8 8a1.2 1.2 0 0 1 0 1.7l-6.4 6.4a1.2 1.2 0 0 1-1.7 0l-8-8a1.2 1.2 0 0 1-.36-.86Z"/><circle cx="7.6" cy="7.6" r="1.2"/></symbol><symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6.4" y="2.6" width="11.2" height="18.8" rx="2.2"/><path d="M12 7.6v5.2M9.4 10.2h5.2M10.6 18.4h2.8"/></symbol><symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 9.2c2.3-2.8 4.6-2.8 6.9 0s4.6 2.8 6.9 0 4.6-2.8 4.6 0"/><path d="M2.8 15.4c2.3-2.8 4.6-2.8 6.9 0s4.6 2.8 6.9 0 4.6-2.8 4.6 0"/></symbol><symbol id="i-spiral" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a2.4 2.4 0 1 1 2.4 2.4A4.8 4.8 0 0 1 9.6 9.6a7.2 7.2 0 0 1 7.2-7.2"/><path d="M12 12a2.4 2.4 0 1 0-2.4-2.4A4.8 4.8 0 0 0 14.4 14.4a7.2 7.2 0 0 1-7.2 7.2"/></symbol><symbol id="i-dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5.2" fill="currentColor" stroke="none"/></symbol><symbol id="i-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5.2"/></symbol></svg>
  
 <!-- ══ LOGIN OVERLAY ══ -->
 <div id="loginOverlay" style="display:flex;position:fixed;inset:0;z-index:9999;background:var(--bg);align-items:center;justify-content:center;padding:24px;">
   <div style="background:var(--card-bg);border:1px solid var(--border);border-top:2px solid var(--brass);border-radius:var(--r-xl);padding:40px 34px 34px;width:360px;max-width:100%;box-shadow:var(--shadow-pop);text-align:center;">
-    <div style="font-size:28px;margin-bottom:12px;opacity:.75">📈</div>
+    <div style="font-size:28px;margin-bottom:12px;opacity:.75"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg></div>
     <div style="font-family:var(--mono);font-size:19px;font-weight:600;letter-spacing:.09em;color:var(--text);margin-bottom:6px">KRM Stocks</div>
     <div style="font-size:12.5px;color:var(--text3);margin-bottom:30px">تسجيل الدخول</div>
     <input id="loginEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="email"
@@ -1831,7 +1895,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
 <div id="app" style="display:none">
 <!-- ══ MOBILE TOP BAR ══ -->
 <div class="mobile-topbar">
-  <div class="mobile-logo">📈 KRM</div>
+  <div class="mobile-logo"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> KRM</div>
   <div class="mobile-controls">
     <div class="market-picker" id="marketPickerMobile">
       <button class="market-picker-btn" id="marketPickerBtnMobile" onclick="toggleMarketDropdownMobile()">
@@ -1847,7 +1911,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
       </div>
     </div>
     <button class="theme-toggle" onclick="toggleTheme()" style="width:auto;padding:7px 11px;font-size:13px">
-      <span id="themeIconMobile">🌙</span>
+      <span id="themeIconMobile"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>
     </button>
     <button onclick="if(window._signOut)window._signOut()" title="تسجيل الخروج"
       style="padding:7px 12px;font-size:12.5px;background:none;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;color:var(--text3)">
@@ -1861,7 +1925,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
   <!-- ══ SIDEBAR ══ -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <div class="sidebar-logo">📈 <span>KRM</span></div>
+      <div class="sidebar-logo"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> <span>KRM</span></div>
     </div>
  
     <!-- Market selector -->
@@ -1882,51 +1946,51 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- Nav tabs -->
     <nav class="sidebar-nav">
       <button class="nav-tab active" onclick="switchTab('home', this)">
-        <span class="tab-icon">🏠</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>
         <span class="tab-label">الرئيسية</span>
       </button>
       <button class="nav-tab" onclick="switchTab('foras', this)">
-        <span class="tab-icon">🚀</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg></span>
         <span class="tab-label">الفرص</span>
       </button>
       <button class="nav-tab" style="display:none" onclick="switchTab('arkitaz', this)">
-        <span class="tab-icon">🎯</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></span>
         <span class="tab-label">الارتكاز</span>
       </button>
       <button class="nav-tab" onclick="switchTab('mylist', this)">
-        <span class="tab-icon">⭐</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span>
         <span class="tab-label">قائمتي</span>
       </button>
       <button class="nav-tab" onclick="switchTab('options', this)">
-        <span class="tab-icon">📄</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg></span>
         <span class="tab-label">الأوبشن</span>
       </button>
       <button class="nav-tab" onclick="switchTab('performance', this)">
-        <span class="tab-icon">📊</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></span>
         <span class="tab-label">الأداء</span>
       </button>
       <button class="nav-tab" onclick="switchTab('portfolio', this)">
-        <span class="tab-icon">💼</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg></span>
         <span class="tab-label">محفظتي</span>
       </button>
       <button class="nav-tab" onclick="switchTab('calendar', this)">
-        <span class="tab-icon">📅</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>
         <span class="tab-label">الأخبار</span>
       </button>
       <button class="nav-tab" onclick="switchTab('plan', this)">
-        <span class="tab-icon">🎯</span>
+        <span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></span>
         <span class="tab-label">الخطة</span>
       </button>
     </nav>
  
     <div class="sidebar-footer">
       <button class="theme-toggle" onclick="toggleTheme()">
-        <span id="themeIcon">🌙</span>
+        <span id="themeIcon"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>
         <span id="themeLabel">ليلي</span>
       </button>
       <button onclick="if(window._signOut)window._signOut()"
         style="margin-top:8px;width:100%;padding:9px;background:none;border:1px solid transparent;border-radius:var(--r-sm);color:var(--text3);cursor:pointer;font-size:12.5px">
-        🚪 تسجيل الخروج
+        <svg class="ic" aria-hidden="true"><use href="#i-exit"/></svg> تسجيل الخروج
       </button>
       <!-- ختم الإصدار. بلا هذا لا يملك أحد طريقةً ليعرف أي نسخةٍ
            أمامه إلا بالشكل، وقد أضعنا ساعةً على ذلك: ثلاث عمليات نشر
@@ -1964,30 +2028,30 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── HOME / DASHBOARD ── -->
     <div id="page-home" class="page active">
       <div class="page-header">
-        <div class="page-title">🏠 الرئيسية</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg> الرئيسية</div>
         <span id="homeStamp"></span>
       </div>
-      <div id="homeBody"><div class="hm-wait">جاري التحميل…</div></div>
+      <div id="homeBody"><div class="hm-card"><div class="sk" style="width:38%"></div><div class="sk" style="width:84%"></div><div class="sk" style="width:60%"></div></div><div class="hm-card"><div class="sk" style="width:44%"></div><div class="sk" style="width:76%"></div></div></div>
     </div>
 
     <!-- ── FORAS PAGE ── -->
     <div id="page-foras" class="page">
       <div class="page-header">
-        <div class="page-title">🚀 الفرص</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> الفرص</div>
         <span id="lastUpdate">جاري التحميل...</span>
-        <button id="notifBtn" class="notif-btn" onclick="enableNotifs()">🔕 فعّل التنبيه</button>
+        <button id="notifBtn" class="notif-btn" onclick="enableNotifs()"><svg class="ic" aria-hidden="true"><use href="#i-bellOff"/></svg> فعّل التنبيه</button>
       </div>
       <div id="today-wrap"></div>
       <div id="foras-lead"></div>
       <div id="foras-wrap">
         <div class="section-head section-ready">
-          ✅ جاهز للدخول
+          <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> جاهز للدخول
           <span class="section-count" id="cnt-ready">0</span>
           <span class="section-hint">ثقة 60%+ وإشارة ارتداد مؤكدة</span>
         </div>
         <div class="cards-grid" id="grid-ready"></div>
         <div class="section-head section-watch">
-          👀 متابعة
+          <svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> متابعة
           <span class="section-count" id="cnt-watch">0</span>
           <span class="section-hint">قريب من القاع، لم تكتمل الشروط</span>
         </div>
@@ -1999,18 +2063,18 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── ARKITAZ PAGE ── -->
     <div id="page-arkitaz" class="page">
       <div class="page-header">
-        <div class="page-title">🎯 الارتكاز</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الارتكاز</div>
         <span style="font-size:11px;color:var(--text2)">شروط فيصل: دعم + RSI 23-27 + MACD + شمعة</span>
       </div>
       <div id="ark-wrap">
         <div class="section-head section-ready">
-          ✅ جاهز للدخول
+          <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> جاهز للدخول
           <span class="section-count" id="cnt-ark-ready">0</span>
           <span class="section-hint">اكتملت الشروط وفشل الهبوط</span>
         </div>
         <div class="cards-grid" id="grid-ark-ready"></div>
         <div class="section-head section-watch">
-          👀 تحت المراقبة
+          <svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> تحت المراقبة
           <span class="section-count" id="cnt-ark-watch">0</span>
           <span class="section-hint">مضغوط عند دعم، لم تكتمل الشروط</span>
         </div>
@@ -2022,7 +2086,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── OPTIONS PAGE ── -->
     <div id="page-options" class="page">
       <div class="page-header">
-        <div class="page-title">📄 الأوبشن</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> الأوبشن</div>
         <span id="opt-sub">جاري التحميل...</span>
       </div>
       <div id="opt-today"></div>
@@ -2034,7 +2098,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── MY LIST PAGE ── -->
     <div id="page-mylist" class="page">
       <div class="page-header">
-        <div class="page-title">⭐ قائمتي</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> قائمتي</div>
         <span id="mylist-sub"></span>
       </div>
       <button class="btn-add-portfolio" onclick="toggleAddMyList()">+ أضف سهماً لقائمتي</button>
@@ -2058,10 +2122,10 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── PERFORMANCE PAGE ── -->
     <div id="page-performance" class="page">
       <div class="page-header">
-        <div class="page-title">📊 الأداء</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> الأداء</div>
       </div>
       <div class="perf-section">
-        <div class="perf-section-title">⚡ صفقات تلقائية (<span id="perf-market-label">الفرص والارتكاز</span>)</div>
+        <div class="perf-section-title"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg> صفقات تلقائية (<span id="perf-market-label">الفرص والارتكاز</span>)</div>
         <div id="perf-summary" style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;"></div>
         <div id="perf-bench" style="margin-bottom:14px"></div>
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
@@ -2079,7 +2143,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
  
       <!-- ── سجلّ الفرص ── -->
       <div class="perf-section" style="margin-top:18px">
-        <div class="perf-section-title">📜 سجلّ الفرص — كل سهم ظهر، اشتريته أو لا</div>
+        <div class="perf-section-title"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> سجلّ الفرص — كل سهم ظهر، اشتريته أو لا</div>
         <div id="hist-wrap"></div>
       </div>
     </div>
@@ -2087,7 +2151,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── PORTFOLIO PAGE ── -->
     <div id="page-portfolio" class="page">
       <div class="page-header">
-        <div class="page-title">💼 محفظتي</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg> محفظتي</div>
       </div>
       <button class="btn-add-portfolio" onclick="toggleAddPortfolio()">+ إضافة صفقة يدوية</button>
       <div class="add-portfolio-form" id="addPortfolioForm">
@@ -2141,7 +2205,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <!-- ── CALENDAR PAGE ── -->
     <div id="page-calendar" class="page">
       <div class="page-header">
-        <div class="page-title">📅 الأخبار الأسبوعية</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> الأخبار الأسبوعية</div>
       </div>
       <div class="news-calendar">
         <div class="cal-header">
@@ -2155,7 +2219,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
 
     <div id="page-plan" class="page">
       <div class="page-header">
-        <div class="page-title">🎯 الخطة</div>
+        <div class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الخطة</div>
       </div>
       <div id="planBody"></div>
     </div>
@@ -2170,19 +2234,19 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
      كل صفحة تبقى كما هي، ويُضاف فوقها شريط فرعي يبدّل داخل المجموعة. -->
 <nav class="bottom-nav" id="bottomNav">
   <button class="bottom-nav-btn active" id="bg-home" onclick="switchGroup('home')">
-    <span class="bottom-nav-icon">🏠</span>رئيسية
+    <span class="bottom-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>رئيسية
   </button>
   <button class="bottom-nav-btn" id="bg-stocks" onclick="switchGroup('stocks')">
-    <span class="bottom-nav-icon">🚀</span>أسهم
+    <span class="bottom-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg></span>أسهم
   </button>
   <button class="bottom-nav-btn" id="bg-plan" onclick="switchGroup('plan')">
-    <span class="bottom-nav-icon">🎯</span>الخطة
+    <span class="bottom-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></span>الخطة
   </button>
   <button class="bottom-nav-btn" id="bg-news" onclick="switchGroup('news')">
-    <span class="bottom-nav-icon">📅</span>الأخبار
+    <span class="bottom-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>الأخبار
   </button>
   <button class="bottom-nav-btn" id="bg-account" onclick="switchGroup('account')">
-    <span class="bottom-nav-icon">💼</span>حسابي
+    <span class="bottom-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg></span>حسابي
   </button>
 </nav>
  
@@ -2192,8 +2256,8 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <button class="btn-back" onclick="closeDetail()">← رجوع</button>
     <div id="detailSymbol"></div>
     <div class="detail-actions">
-      <button class="btn-buy" id="btnBuyDetail" onclick="detailBuy()">🛒 شراء</button>
-      <a id="detailTvLink" class="btn-tv-link" target="_blank">📈 TradingView</a>
+      <button class="btn-buy" id="btnBuyDetail" onclick="detailBuy()"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg> شراء</button>
+      <a id="detailTvLink" class="btn-tv-link" target="_blank"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> TradingView</a>
     </div>
   </div>
  
@@ -2634,22 +2698,22 @@ function paintFresh() {
     const warn = fast ? 25 : 45, bad = fast ? 45 : 90;
     return m > bad ? ' stale' : (m > warn ? ' old' : '');
   };
-  items.push('<span class="f' + cls(pm, false) + '">💵 الأسعار <b>' + _ageText(pm) + '</b></span>');
+  items.push('<span class="f' + cls(pm, false) + '"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg> الأسعار <b>' + _ageText(pm) + '</b></span>');
 
   if (_optSum && _optSum.updated) {
     const om = _ageMin(_optSum.updated);
-    items.push('<span class="f' + cls(om, true) + '">📄 العقود <b>' + _ageText(om) + '</b></span>');
+    items.push('<span class="f' + cls(om, true) + '"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg> العقود <b>' + _ageText(om) + '</b></span>');
   }
   if (_todayOpt && _todayOpt.updated) {
     const tm = _ageMin(_todayOpt.updated);
-    items.push('<span class="f' + cls(tm, true) + '">🗓️ عقود اليوم <b>' + _ageText(tm) + '</b></span>');
+    items.push('<span class="f' + cls(tm, true) + '"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> عقود اليوم <b>' + _ageText(tm) + '</b></span>');
   }
   items.push('<span style="font-size:10px">'
     // كان هذا السطر يقول «أرقام ياهو متأخرة ~١٥ دقيقة» وهو ما عاد
     // صحيحاً للعقود منذ ٩ ديسمبر: أسعارها من ألباكا حيّة، وقيس فرقها
     // عن التسعيرة الرسمية بنحو ١٪ بعد أن كان ١٤.٥٪. وسطرٌ يقول لك إن
     // سعرك متأخرٌ ربع ساعة وهو ليس كذلك ضررُه كضرر العكس.
-    + (open ? 'السوق مفتوح · أسعار العقود حيّة من ألباكا وتُحدَّث كل ١٠ دقائق '
+    + (open ? '<span class="pulse"></span> السوق مفتوح · أسعار العقود حيّة من ألباكا وتُحدَّث كل ١٠ دقائق '
             + '· أسعار الأسهم كل نصف ساعة'
             : 'السوق مغلق · الأرقام من آخر إغلاق') + '</span>');
   el.innerHTML = items.join('');
@@ -2771,12 +2835,12 @@ window.toggleTheme = function() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   if (isDark) {
     document.documentElement.removeAttribute('data-theme');
-    document.getElementById('themeIcon').textContent = '🌙';
+    document.getElementById('themeIcon').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>';
     document.getElementById('themeLabel').textContent = 'ليلي';
     localStorage.setItem('theme', 'light');
   } else {
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('themeIcon').textContent = '☀️';
+    document.getElementById('themeIcon').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>';
     document.getElementById('themeLabel').textContent = 'نهاري';
     localStorage.setItem('theme', 'dark');
   }
@@ -2784,7 +2848,7 @@ window.toggleTheme = function() {
 (function() {
   if (localStorage.getItem('theme') === 'dark') {
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('themeIcon').textContent = '☀️';
+    document.getElementById('themeIcon').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>';
     document.getElementById('themeLabel').textContent = 'نهاري';
   }
 })();
@@ -2922,9 +2986,9 @@ const NAV_GROUPS = {
   account: { label: 'حسابي',  tabs: ['portfolio', 'performance', 'mylist'] },
 };
 const TAB_LABEL = {
-  home: '🏠 الرئيسية', foras: '🚀 الفرص', arkitaz: '🎯 الارتكاز',
-  options: '📈 العقود', plan: '🎯 الخطة', calendar: '📅 الأخبار',
-  portfolio: '💼 محفظتي', performance: '📊 الأداء', mylist: '⭐ قائمتي',
+  home: '<svg class="ic" aria-hidden="true"><use href="#i-home"/></svg> الرئيسية', foras: '<svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> الفرص', arkitaz: '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الارتكاز',
+  options: '<svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> العقود', plan: '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الخطة', calendar: '<svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> الأخبار',
+  portfolio: '<svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg> محفظتي', performance: '<svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> الأداء', mylist: '<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> قائمتي',
 };
 // آخر تبويب زاره المستخدم في كل مجموعة — فالرجوع إليها يرجع لما ترك
 const _groupLast = {};
@@ -3020,7 +3084,7 @@ async function loadHome() {
     pf = { open: open.length, closed: closed.length, sums, skipped };
   } catch (e) { pf = null; }
 
-  out.push(_hmCard('💼 محفظتي', '<div class="hm-grid">'
+  out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg> محفظتي', '<div class="hm-grid">'
     + _hmTile('مراكز مفتوحة', pf ? pf.open : '—')
     + _hmTile('صفقات مغلقة', pf ? pf.closed : '—')
     + (function () {
@@ -3060,7 +3124,11 @@ async function loadHome() {
     + '</div>';
   if (op && op.rows.length) {
     opInner += '<div class="hm-rows">' + op.rows.map(p =>
-      '<div class="hm-row"><span class="hm-sym">' + _esc(p.sym) + '</span>'
+      // المفتاح يعرّف الصفّ بين رسمة وأخرى، فنعرف أي سعرٍ تغيّر
+      // ونومض عليه وحده. بغيره لا يمكن الوميض أصلاً: الرسم يستبدل
+      // العناصر كلها فلا يبقى ما يُقارَن به.
+      '<div class="hm-row flash" data-k="' + _esc(p.sym + p.strike + p.side) + '">'
+      + '<span class="hm-sym">' + _esc(p.sym) + '</span>'
       + '<span class="hm-mid">' + p.strike + ' ' + String(p.side || '').toUpperCase() + '</span>'
       // العلاوة سعر السهم الواحد، والعقد مئة سهم. كان يُعرض «$12.01»
       // وكلفته الحقيقية $1,201 — رقمٌ يُقرأ كتكلفة وهو مئة ضعفها دونها.
@@ -3072,7 +3140,7 @@ async function loadHome() {
   } else if (op && !op.n) {
     opInner += '<div class="hm-none">لا بطاقات الآن — وهذا ليس عطلاً.</div>';
   }
-  out.push(_hmCard('📈 العقود', opInner,
+  out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> العقود', opInner,
     '<button class="hm-go" onclick="switchTab(\'options\',null)">فتح</button>'));
 
   // ③ سجلّ العقود — مفصولٌ بالمصدر، فخلط ياهو بألباكا يعطي وسيطاً كاذباً
@@ -3093,7 +3161,7 @@ async function loadHome() {
         const h = Math.floor(v.length / 2);
         return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
       };
-      out.push(_hmCard('🧪 سجلّ العقود (ورقي)', '<div class="hm-grid">'
+      out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg> سجلّ العقود (ورقي)', '<div class="hm-grid">'
         + _hmTile('بمصدر حيّ', grp.alpaca.length, null, 'ألباكا')
         + _hmTile('وسيطها', _hmPct(med(grp.alpaca)), _hmCol(med(grp.alpaca)))
         + _hmTile('قديمة', grp.yahoo.length, 'var(--text2)', 'ياهو — لا تُقارن')
@@ -3113,7 +3181,7 @@ async function loadHome() {
     const num = el => { const v = parseInt((el || {}).textContent, 10);
                         return isFinite(v) ? v : null; };
     const ready = num(rd), watch = num(wt);
-    out.push(_hmCard('🚀 الفرص', '<div class="hm-grid">'
+    out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> الفرص', '<div class="hm-grid">'
       + _hmTile('السوق', _currentMarket === 'sa' ? '🇸🇦 السعودية' : '🇺🇸 أمريكا')
       + _hmTile('جاهزة', ready != null ? ready : '—')
       + _hmTile('متابعة', watch != null ? watch : '—')
@@ -3128,7 +3196,7 @@ async function loadHome() {
       // PLAN_GOALS مصفوفة مصفوفات: [النصّ، السبب]. كنت أقرأ g.title
       // وهو حقل لا وجود له، فكانت البطاقة تكتب «الهدف —» كل أسبوع.
       const g = PLAN_GOALS[Math.min(Math.max(w - 1, 0), PLAN_GOALS.length - 1)];
-      out.push(_hmCard('🎯 الخطة', '<div class="hm-grid">'
+      out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> الخطة', '<div class="hm-grid">'
         + _hmTile('الأسبوع', w)
         + _hmTile('قواعد', PLAN_GOALS.length)
         + '</div>'
@@ -3139,7 +3207,30 @@ async function loadHome() {
     }
   } catch (e) { /* تُترك */ }
 
+  // ── الوميض: ما الذي تغيّر منذ الرسمة السابقة؟ ──
+  // نلتقط الأسعار قبل الاستبدال، ثم نقارن بعده. العنصر الجديد غير
+  // القديم، فلا تصلح مقارنة DOM — المقارنة على القيم بمفتاح الصفّ.
+  const prev = window._hmPx || {};
+  const now  = {};
+  (op && op.rows || []).forEach(p => {
+    now[p.sym + p.strike + p.side] = (p.ask != null ? p.ask : p.prem);
+  });
+  window._hmPx = now;
+
   body.innerHTML = out.join('');
+
+  Object.keys(now).forEach(k => {
+    const was = prev[k];
+    if (was == null || now[k] == null || was === now[k]) return;
+    const el = body.querySelector('[data-k="' + CSS.escape(k) + '"]');
+    if (!el) return;
+    const cls = now[k] > was ? 'f-up' : 'f-dn';
+    el.classList.remove('f-up', 'f-dn');
+    void el.offsetWidth;              // يُجبر إعادة الحساب فتُعاد الحركة
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), 60);
+  });
+
   if (stamp) {
     const d = new Date();
     stamp.textContent = 'حُدّثت ' + String(d.getHours()).padStart(2, '0')
@@ -3217,13 +3308,13 @@ function renderLiveChart(container, tvSymbol, candles) {
   const why = candles && candles.length ? 'تعذّر تحميل الشارت' : 'الشارت يظهر بعد أول تحديث';
   container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;'
     + 'height:100%;color:var(--text2);flex-direction:column;gap:8px">'
-    + `<div>📊</div><div style="font-size:12px">${why}</div></div>`;
+    + `<div><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></div><div style="font-size:12px">${why}</div></div>`;
 }
  
 function renderFullChart(container, candles) {
   container.innerHTML = '';
   if (!candles || !candles.length) {
-    container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#555;flex-direction:column;gap:8px"><div>📊</div><div style="font-size:12px">بيانات الشارت ستُضاف تلقائياً</div></div>';
+    container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#555;flex-direction:column;gap:8px"><div><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></div><div style="font-size:12px">بيانات الشارت ستُضاف تلقائياً</div></div>';
     return;
   }
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -3257,7 +3348,7 @@ function buildForasCard(symbol, data, market, autoRegister = true) {
   // الشارة تتبع نفس شروط قسم "جاهز للدخول" بالضبط
   const reason  = notReadyReason(data);
   const isReady = reason === null;
-  const badgeTxt = isReady ? '✅ جاهز' : `⏳ ${reason}`;
+  const badgeTxt = isReady ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> جاهز' : `<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> ${reason}`;
   // كم شرطاً بقي؟ الفارز يرسل قائمة الناقص، وأكثر ما رُصد ستة.
   // البطاقات كانت متشابهة فلا يُعرف الذي ينقصه ارتداد واحد من
   // الذي ينقصه كل شيء.
@@ -3284,19 +3375,19 @@ function buildForasCard(symbol, data, market, autoRegister = true) {
     <hr class="card-divider">
     <div class="ark-conditions">
       <div class="card-detail-row">
-        <span class="card-detail-label">🎯 دخول</span>
+        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> دخول</span>
         <span class="card-detail-val" style="color:var(--blue)">${data.entry ? cur+data.entry : '—'}</span>
       </div>
       <div class="card-detail-row">
-        <span class="card-detail-label">🛑 وقف</span>
+        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> وقف</span>
         <span class="card-detail-val" style="color:var(--red)">${data.stop_loss ? cur+data.stop_loss : '—'}</span>
       </div>
       <div class="card-detail-row">
-        <span class="card-detail-label">🟢 هدف 1</span>
+        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg> هدف 1</span>
         <span class="card-detail-val" style="color:var(--green)">${data.target1 ? cur+data.target1 : '—'}</span>
       </div>
       <div class="card-detail-row">
-        <span class="card-detail-label">🚀 هدف 2</span>
+        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> هدف 2</span>
         <span class="card-detail-val" style="color:#a855f7">${data.target2 ? cur+data.target2 : '—'}</span>
       </div>
     </div>
@@ -3306,7 +3397,7 @@ function buildForasCard(symbol, data, market, autoRegister = true) {
       <span class="conf-pct" style="color:${confCol}">${conf}%</span>
     </div>
     <div class="card-detail-row">
-      <span class="card-detail-label">📊 أسهم حرة</span>
+      <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> أسهم حرة</span>
       <span class="card-detail-val" style="color:${data.float_shares ? 'var(--text)' : 'var(--text2)'}">${data.float_shares || '—'}</span>
     </div>
     <div class="card-note">${
@@ -3343,7 +3434,7 @@ function buildArkitazCard(symbol, data, market) {
   const rsiLabel = rsi ? rsi.toFixed(1) : '—';
   const rsiCol = rsiColor(rsi);
  
-  const checkIcon = (ok) => ok ? '✅' : (ok === false ? '❌' : '⚪');
+  const checkIcon = (ok) => ok ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>' : (ok === false ? '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-ring"/></svg>');
  
   // الجاهزية تُقرأ من الفارز وحده. تعريف ثانٍ هنا كان يسبب تناقض
   // الشارة مع القسم تماماً كما حدث في الفرص قبل.
@@ -3355,7 +3446,7 @@ function buildArkitazCard(symbol, data, market) {
         <div class="card-symbol">${symbol}</div>
         <div class="card-coname">${stockLabel(symbol, market)}</div>
       </div>
-      <span class="${isReady ? 'badge-ready' : 'badge-wait'}">${isReady ? '🎯 جاهز' : '⏳ انتظار'}</span>
+      <span class="${isReady ? 'badge-ready' : 'badge-wait'}">${isReady ? '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> جاهز' : '<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> انتظار'}</span>
     </div>
     <div class="card-price">${cur}${data.close ? data.close.toFixed(2) : '—'}</div>
     <hr class="card-divider">
@@ -3392,12 +3483,12 @@ function buildArkitazCard(symbol, data, market) {
       <span class="conf-pct" style="color:${confCol}">${conf}%</span>
     </div>
     <div class="card-detail-row" style="margin-top:4px">
-      <span class="card-detail-label">📊 أسهم حرة</span>
+      <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> أسهم حرة</span>
       <span class="card-detail-val" style="color:${data.float_shares ? 'var(--text)' : 'var(--text2)'}">${data.float_shares || '—'}</span>
     </div>
     <div class="card-note">${
       data.ark_ready
-        ? '✅ اكتملت الشروط — الدخول قرب الدعم بأمر Limit'
+        ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> اكتملت الشروط — الدخول قرب الدعم بأمر Limit'
         : (Array.isArray(data.ark_missing) && data.ark_missing.length
             ? 'ناقص: ' + data.ark_missing.join('، ')
             : (data.consReason || data.note || ''))
@@ -3485,13 +3576,13 @@ function positionState(t, px) {
   const sl    = Number(t.stop_loss) || null;
   let tag = '', cls = '', act = '';
   if (sl && px <= sl) {
-    tag = '🛑 تحت الوقف'; cls = 'bad'; act = 'الوقف مخترق';
+    tag = '<svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> تحت الوقف'; cls = 'bad'; act = 'الوقف مخترق';
   } else if (t1 && px >= t1) {
-    tag = '🎯 بلغ الهدف'; cls = 'ok'; act = 'جنِ الربح أو ارفع الوقف';
+    tag = '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> بلغ الهدف'; cls = 'ok'; act = 'جنِ الربح أو ارفع الوقف';
   } else if (sl && entry > sl && (px - sl) / (entry - sl) <= 0.25) {
-    tag = '⚠️ قرب الوقف'; cls = 'bad'; act = 'المسافة للوقف قصيرة';
+    tag = '<svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> قرب الوقف'; cls = 'bad'; act = 'المسافة للوقف قصيرة';
   } else if (t1 && t1 > entry && (t1 - px) / (t1 - entry) <= 0.25) {
-    tag = '🔥 قرب الهدف'; cls = 'ok'; act = 'اقترب من الهدف';
+    tag = '<svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg> قرب الهدف'; cls = 'ok'; act = 'اقترب من الهدف';
   }
   return { pnl, tag, cls, act };
 }
@@ -3545,7 +3636,7 @@ async function buildToday(rows, nReady) {
       return `<span class="today-pill ok">${_esc(x.sym)}${px ? ' · ' + cur + Number(px).toFixed(2) : ''}</span>`;
     }).join('');
     items.push({
-      ic: '✅',
+      ic: '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>',
       tx: `<b>${nReady === 1 ? 'سهم واحد جاهز للدخول' : nReady + ' أسهم جاهزة للدخول'}</b>`
         + `<span class="today-sub">راجع بطاقته أدناه قبل الشراء: الدخول والوقف والهدف مكتوبة فيها.</span>`
         + pills
@@ -3563,7 +3654,7 @@ async function buildToday(rows, nReady) {
   // ② مراكزك
   const open = (_portfolioTrades || []).filter(t => t.status === 'open');
   if (!open.length) {
-    items.push({ ic: '💼', tx: '<b>لا مراكز مفتوحة</b><span class="today-sub">ما سجّلته في محفظتي يظهر هنا بربحه وحالته.</span>' });
+    items.push({ ic: '<svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>', tx: '<b>لا مراكز مفتوحة</b><span class="today-sub">ما سجّلته في محفظتي يظهر هنا بربحه وحالته.</span>' });
   } else {
     const acted = [], calm = [];
     open.forEach(t => {
@@ -3580,13 +3671,13 @@ async function buildToday(rows, nReady) {
     });
     if (acted.length) {
       items.push({
-        ic: '🔔',
+        ic: '<svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>',
         tx: `<b>${acted.length === 1 ? 'مركز يحتاج قراراً' : acted.length + ' مراكز تحتاج قراراً'}</b>`
           + `<span class="today-sub">حسب آخر سعر معروف — يتأخر حتى نصف ساعة أثناء السوق.</span>` + acted.join('')
       });
     }
     if (calm.length) {
-      items.push({ ic: '💼', tx: `<b>${calm.length === 1 ? 'مركز ماشٍ' : calm.length + ' مراكز ماشية'}</b>` + calm.join('') });
+      items.push({ ic: '<svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>', tx: `<b>${calm.length === 1 ? 'مركز ماشٍ' : calm.length + ' مراكز ماشية'}</b>` + calm.join('') });
     }
   }
 
@@ -3608,7 +3699,7 @@ async function buildToday(rows, nReady) {
   if (lead) lead.style.display = 'none';
   el.innerHTML =
     `<div class="today">
-       <div class="today-h"><b>🗓️ ماذا أفعل اليوم</b><span class="d">${d}</span></div>
+       <div class="today-h"><b><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> ماذا أفعل اليوم</b><span class="d">${d}</span></div>
        ${items.map(i => `<div class="today-row"><span class="ic">${i.ic}</span><span class="tx">${i.tx}</span></div>`).join('')}
      </div>`;
 }
@@ -3922,7 +4013,7 @@ function _priceAge(updated, p) {
   if (m != null) bits.push('السعر ' + _ageText(m) + ' + تأخير ياهو ١٥ د');
   if (p && p.lmin != null) {
     bits.push(p.lmin > 60
-      ? '⚠️ آخر تنفيذ على هذا العقد قبل ' + Math.round(p.lmin / 60) + ' ساعة — عقد نائم'
+      ? '<svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> آخر تنفيذ على هذا العقد قبل ' + Math.round(p.lmin / 60) + ' ساعة — عقد نائم'
       : 'آخر تنفيذ قبل ' + p.lmin + ' د');
   }
   if (!bits.length) return '';
@@ -3938,7 +4029,7 @@ function paintTodayOptions() {
   if (!d) { el.innerHTML = ''; return; }
   const picks = Array.isArray(d.picks) ? d.picks : [];
 
-  let html = '<div class="td-h"><b>🗓️ عقود اليوم</b>'
+  let html = '<div class="td-h"><b><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> عقود اليوم</b>'
     + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
     + (d.updated ? ' · ' + _ksaFull(d.updated) : '') + '</span></div>';
 
@@ -3961,8 +4052,8 @@ function paintTodayOptions() {
       +   _sinceLine(lg)
       +   '<div class="td-why"><b>السبب:</b> ' + p.why + '</div>'
       +   (p.eligible
-            ? '<div class="td-why" style="color:var(--green)">✅ الكلفة في صالحك: السهم يتحرّك أكثر مما يُسعّر (نسبة ' + p.ratio + ').</div>'
-            : '<div class="td-flag">⚠️ الثمن ضدّك اليوم (نسبة ' + p.ratio + ') — يحتاج سبباً أقوى.</div>')
+            ? '<div class="td-why" style="color:var(--green)"><svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> الكلفة في صالحك: السهم يتحرّك أكثر مما يُسعّر (نسبة ' + p.ratio + ').</div>'
+            : '<div class="td-flag"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> الثمن ضدّك اليوم (نسبة ' + p.ratio + ') — يحتاج سبباً أقوى.</div>')
       +   _conBlock(p, up)
       +   '<div class="td-plan">'
       +     '<span><i>تشتري بـ (العرض)</i><b>$'
@@ -4090,7 +4181,7 @@ function paintOptLog() {
   const d = _optLog;
   const rows = (d && Array.isArray(d.rows)) ? d.rows.slice() : [];
   if (!rows.length) {
-    el.innerHTML = '<div class="td-none">📒 <b>سجل العقود</b> — لم يُسجَّل شيء بعد.<br>'
+    el.innerHTML = '<div class="td-none"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> <b>سجل العقود</b> — لم يُسجَّل شيء بعد.<br>'
       + 'كل فرصة تظهر أعلاه تُقيَّد هنا تلقائياً بسعرها ساعة ظهورها، '
       + 'ثم يُقاس أعلى ما تبلغه بعدها حتى الانتهاء.</div>';
     return;
@@ -4184,16 +4275,16 @@ async function loadOptions(force) {
   loadTodayOptions();
   loadOptLog();
   if (_optSum && !force) { paintOptions(); return; }
-  wrap.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
+  wrap.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>جاري التحميل...</div>';
   try {
     _optSum = await metaDoc('options');
   } catch (e) {
-    wrap.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>تعذّر تحميل بيانات العقود</div>';
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>تعذّر تحميل بيانات العقود</div>';
     return;
   }
   if (!_optSum || !Array.isArray(_optSum.list) || !_optSum.list.length) {
     sub.textContent = '';
-    wrap.innerHTML = '<div class="empty"><div class="empty-icon">📄</div>لم تُسجَّل بيانات بعد — تُكتب مع أول تشغيلة للحارس</div>';
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg></div>لم تُسجَّل بيانات بعد — تُكتب مع أول تشغيلة للحارس</div>';
     return;
   }
   sub.textContent = 'آخر تحديث: ' + _ksaFull(_optSum.updated);
@@ -4237,14 +4328,14 @@ function paintOptions() {
 
   note.innerHTML = '<div class="opt-banner">'
     + '<b>اختر سهماً، ثم قل رأيك.</b> تظهر العقود المتاحة مرتّبة بالأقرب إلى التعادل — ولا شيء هنا يتنبّأ بالاتجاه، الاتجاه رأيُك أنت.'
-    + (open ? '' : '<br>⚠️ <b>السوق مغلق</b> — الأسعار من آخر إغلاق، والسبريد وقتها متباعد بطبيعته.')
+    + (open ? '' : '<br><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> <b>السوق مغلق</b> — الأسعار من آخر إغلاق، والسبريد وقتها متباعد بطبيعته.')
     + '</div>';
 
   // ① شريط الأسهم، والمحذّر منها معلّم
   const chips = list.map(r => {
     const trap = (r.earn != null && r.dte != null && r.earn <= r.dte);
     return '<button class="opt-chip' + (r.sym === cur.sym ? ' on' : '') + (trap ? ' trap' : '')
-         + '" onclick="optPick(\'' + r.sym + '\')">' + r.sym + (trap ? ' ⚠️' : '') + '</button>';
+         + '" onclick="optPick(\'' + r.sym + '\')">' + r.sym + (trap ? ' <svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg>' : '') + '</button>';
   }).join('');
 
   let html = '<div class="opt-chips">' + chips + '</div>';
@@ -4252,14 +4343,14 @@ function paintOptions() {
   // ② رأس السهم المختار + تحذيراته
   const warn = [];
   if (cur.earn != null && cur.dte != null && cur.earn <= cur.dte) {
-    warn.push(['bad', '⚠️ أرباح ' + cur.sym + ' بعد ' + cur.earn + ' أيام — قبل انتهاء عقود هذا الأسبوع. الأسعار تنفخ قبل الإعلان وتنكمش بعده، فقد تصيب الاتجاه وتخسر.']);
+    warn.push(['bad', '<svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> أرباح ' + cur.sym + ' بعد ' + cur.earn + ' أيام — قبل انتهاء عقود هذا الأسبوع. الأسعار تنفخ قبل الإعلان وتنكمش بعده، فقد تصيب الاتجاه وتخسر.']);
   } else if (cur.earn != null) {
-    warn.push(['ok', '✅ لا أرباح قبل الانتهاء (الإعلان بعد ' + cur.earn + ' يوماً).']);
+    warn.push(['ok', '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> لا أرباح قبل الانتهاء (الإعلان بعد ' + cur.earn + ' يوماً).']);
   }
   if (cur.iv != null && cur.hv != null && cur.hv > 0) {
     const k = cur.iv / cur.hv;
-    if (k >= 1.25)      warn.push(['bad', '💰 عقود ' + cur.sym + ' غالية اليوم: مسعّرة فوق حركته المعتادة بـ' + Math.round((k - 1) * 100) + '%.']);
-    else if (k <= 0.80) warn.push(['ok',  '🏷️ عقود ' + cur.sym + ' رخيصة اليوم: مسعّرة تحت حركته المعتادة بـ' + Math.round((1 - k) * 100) + '%.']);
+    if (k >= 1.25)      warn.push(['bad', '<svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg> عقود ' + cur.sym + ' غالية اليوم: مسعّرة فوق حركته المعتادة بـ' + Math.round((k - 1) * 100) + '%.']);
+    else if (k <= 0.80) warn.push(['ok',  '<svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg> عقود ' + cur.sym + ' رخيصة اليوم: مسعّرة تحت حركته المعتادة بـ' + Math.round((1 - k) * 100) + '%.']);
   }
 
   html += '<div class="opt-head">'
@@ -4278,11 +4369,11 @@ function paintOptions() {
   const ch   = _optChain[cur.sym];
   const rows = (ch && Array.isArray(ch.rows)) ? ch.rows : null;
   if (!rows) {
-    html += '<div class="empty"><div class="empty-icon">⏳</div>جاري تحميل عقود ' + cur.sym + '...</div>';
+    html += '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>جاري تحميل عقود ' + cur.sym + '...</div>';
     wrap.innerHTML = html; return;
   }
   if (!rows.length) {
-    html += '<div class="empty"><div class="empty-icon">📭</div>لا سلسلة محفوظة لـ' + cur.sym + ' بعد</div>';
+    html += '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>لا سلسلة محفوظة لـ' + cur.sym + ' بعد</div>';
     wrap.innerHTML = html; return;
   }
 
@@ -4317,7 +4408,7 @@ function paintOptions() {
   }).sort((a, b) => (b.prob || 0) - (a.prob || 0));
 
   if (!cards.length) {
-    html += '<div class="empty"><div class="empty-icon">📭</div>لا عقود مسعّرة لهذا الاختيار</div>';
+    html += '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>لا عقود مسعّرة لهذا الاختيار</div>';
     wrap.innerHTML = html; return;
   }
 
@@ -4365,7 +4456,7 @@ function paintForasLead(rows, nReady) {
   if (!rows.length) { el.innerHTML = ''; return; }
   if (nReady > 0) {
     const names = rows.filter(r => r.ready).slice(0, 3).map(r => r.sym).join('، ');
-    el.innerHTML = `<div class="lead-box lead-go">✅ ${nReady} ${nReady === 1 ? 'سهم مكتمل الشروط' : 'سهم مكتملة شروطها'} اليوم — <b>${names}</b>${nReady > 3 ? ' وغيرها' : ''}</div>`;
+    el.innerHTML = `<div class="lead-box lead-go"><svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> ${nReady} ${nReady === 1 ? 'سهم مكتمل الشروط' : 'سهم مكتملة شروطها'} اليوم — <b>${names}</b>${nReady > 3 ? ' وغيرها' : ''}</div>`;
     return;
   }
   const near = rows.slice(0, 3);
@@ -4457,7 +4548,7 @@ window.enableNotifs = async function() {
   paintNotifyBtn();
   if (ok) {
     try {
-      new Notification('تم التفعيل ✅', { body: 'سأنبّهك عند اختراق وقف أو بلوغ هدف، والموقع مغلق.' });
+      new Notification('تم التفعيل <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>', { body: 'سأنبّهك عند اختراق وقف أو بلوغ هدف، والموقع مغلق.' });
     } catch (e) {}
   }
 };
@@ -4515,11 +4606,11 @@ function paintNotifyBtn() {
   if (!b) return;
   const ok = ('Notification' in window) && Notification.permission === 'granted';
   if (isIOS() && !isStandalone() && !ok) {
-    b.textContent = '📲 أضفه للشاشة الرئيسية';
+    b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg> أضفه للشاشة الرئيسية';
     b.classList.remove('on');
     return;
   }
-  b.textContent = ok ? '🔔 التنبيه مفعّل' : '🔕 فعّل التنبيه';
+  b.innerHTML = ok ? '<svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg> التنبيه مفعّل' : '<svg class="ic" aria-hidden="true"><use href="#i-bellOff"/></svg> فعّل التنبيه';
   b.classList.toggle('on', ok);
 }
  
@@ -4533,7 +4624,7 @@ async function loadForas() {
   const cWatch  = document.getElementById('cnt-watch');
  
   wrap.style.display = 'none';
-  msgEl.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
+  msgEl.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>جاري التحميل...</div>';
  
   try {
     await waitForDB();
@@ -4546,7 +4637,7 @@ async function loadForas() {
     msgEl.innerHTML = '';
  
     if (snap.empty) {
-      msgEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>لا توجد فرص — قاعدة البيانات فارغة</div>';
+      msgEl.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>لا توجد فرص — قاعدة البيانات فارغة</div>';
       loadMeta();
       return;
     }
@@ -4588,7 +4679,7 @@ async function loadForas() {
     cWatch.textContent = nWatch;
  
     if (nReady === 0) {
-      gReady.innerHTML = '<div class="section-empty">⏳ لا يوجد سهم مستوفٍ لشروط الدخول حالياً</div>';
+      gReady.innerHTML = '<div class="section-empty"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> لا يوجد سهم مستوفٍ لشروط الدخول حالياً</div>';
     }
     if (nWatch === 0) {
       gWatch.innerHTML = '<div class="section-empty">لا توجد أسهم تحت المتابعة</div>';
@@ -4596,7 +4687,7 @@ async function loadForas() {
  
     if (countHalal === 0) {
       wrap.style.display = 'none';
-      msgEl.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>يوجد ${snap.size} سهم في القاعدة لكن لا شيء في قائمة الحلال</div>`;
+      msgEl.innerHTML = `<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>يوجد ${snap.size} سهم في القاعدة لكن لا شيء في قائمة الحلال</div>`;
     } else {
       wrap.style.display = '';
     }
@@ -4604,7 +4695,7 @@ async function loadForas() {
     loadMeta();
   } catch(err) {
     wrap.style.display = 'none';
-    msgEl.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>خطأ: ${err.message}</div>`;
+    msgEl.innerHTML = `<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>خطأ: ${err.message}</div>`;
   }
 }
  
@@ -4616,7 +4707,7 @@ async function loadArkitaz() {
   const gWatch = document.getElementById('grid-arkitaz');
  
   wrap.style.display = 'none';
-  msgEl.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
+  msgEl.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>جاري التحميل...</div>';
   try {
     await waitForDB();
     const { getDocs, collection } = window._firestoreOps;
@@ -4625,7 +4716,7 @@ async function loadArkitaz() {
     gReady.innerHTML = ''; gWatch.innerHTML = ''; msgEl.innerHTML = '';
  
     if (snap.empty) {
-      msgEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>لا توجد أسهم ارتكاز</div>';
+      msgEl.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>لا توجد أسهم ارتكاز</div>';
       return;
     }
     let nReady = 0, nWatch = 0, total = 0;
@@ -4640,15 +4731,15 @@ async function loadArkitaz() {
     document.getElementById('cnt-ark-watch').textContent = nWatch;
  
     if (total === 0) {
-      msgEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>لا توجد أسهم ارتكاز حلال حالياً</div>';
+      msgEl.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>لا توجد أسهم ارتكاز حلال حالياً</div>';
       return;
     }
-    if (nReady === 0) gReady.innerHTML = '<div class="section-empty">⏳ لا يوجد سهم اكتملت شروطه — الارتكاز متابعة لا دخول فوري</div>';
+    if (nReady === 0) gReady.innerHTML = '<div class="section-empty"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> لا يوجد سهم اكتملت شروطه — الارتكاز متابعة لا دخول فوري</div>';
     if (nWatch === 0) gWatch.innerHTML = '<div class="section-empty">لا توجد أسهم تحت المراقبة</div>';
     wrap.style.display = '';
   } catch(err) {
     wrap.style.display = 'none';
-    msgEl.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>خطأ: ${err.message}</div>`;
+    msgEl.innerHTML = `<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg></div>خطأ: ${err.message}</div>`;
   }
 }
  
@@ -4711,7 +4802,7 @@ const HIST_MIN_N = 20;   // دون هذا العدد لا تُقرأ النسب 
 async function loadHistory() {
   const wrap = document.getElementById('hist-wrap');
   if (!wrap) return;
-  wrap.innerHTML = '<div style="color:var(--text2);font-size:13px">⏳ جاري التحميل...</div>';
+  wrap.innerHTML = '<div style="color:var(--text2);font-size:13px"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> جاري التحميل...</div>';
   let rows = [];
   try {
     await waitForDB();
@@ -4725,7 +4816,7 @@ async function loadHistory() {
   const mk = _currentMarket || 'us';
   rows = rows.filter(r => (r.market || 'us') === mk);
   if (!rows.length) {
-    wrap.innerHTML = '<div class="empty"><div class="empty-icon">📜</div>' +
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></div>' +
       'السجلّ فارغ في هذا السوق.<br><span style="opacity:.75">' +
       'يبدأ الفارز بتسجيل كل فرصة تظهر ويتتبّعها 20 يوم تداول. ' +
       'أول نتائج ذات معنى بعد نحو شهر.</span></div>';
@@ -4793,7 +4884,7 @@ async function loadHistory() {
     '</div>' +
     '<div class="hist-cmp"><h4>هل شروط الدخول تضيف قيمة؟ — متوسط العائد بعد الظهور</h4>' +
       '<table><tr><th>الحالة عند الظهور</th><th>بعد 5 أيام</th><th>بعد 10</th><th>بعد 20</th></tr>' +
-      line('✅ جاهز', ready) + line('👀 متابعة', watch) + '</table>' +
+      line('<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> جاهز', ready) + line('<svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> متابعة', watch) + '</table>' +
       '<div class="hist-note">' + note + '</div></div>' +
     // ثمانية أعمدة أعرض من الجوال: يُمرَّر الجدول داخل إطاره لا الصفحة كلها
     '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
@@ -4805,7 +4896,7 @@ async function loadHistory() {
 
 async function loadPerformance() {
   const tbody = document.getElementById('perf-tbody');
-  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text2)">⏳ جاري التحميل...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text2)"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> جاري التحميل...</td></tr>';
   try {
     await waitForDB();
     const uid = await waitForUID();
@@ -4870,8 +4961,8 @@ function renderPerfTable(trades, tbody) {
       <td class="${pnlClass}">${pnl !== null ? pnl+'%' : '—'}</td>
       <td style="font-size:11px;color:var(--text2)">${
         t.status === 'open' ? 'بانتظار الهدف أو الوقف'
-        : (t.outcome === 'target' ? '🎯 هدف'
-           : t.outcome === 'stop' ? '🛑 وقف'
+        : (t.outcome === 'target' ? '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> هدف'
+           : t.outcome === 'stop' ? '<svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> وقف'
            : t.outcome === 'expired' ? '⌛ انتهت المدة' : 'مغلقة')
       }</td>
     `;
@@ -5364,7 +5455,7 @@ async function loadCalendar() {
  
   // ── Economic Calendar Widget (investing.com) ──
   const calSection = document.createElement('div');
-  calSection.innerHTML = `<div style="font-size:13px;font-weight:600;color:var(--text1);margin-bottom:8px;padding:0 4px">📅 التقويم الاقتصادي</div>`;
+  calSection.innerHTML = `<div style="font-size:13px;font-weight:600;color:var(--text1);margin-bottom:8px;padding:0 4px"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> التقويم الاقتصادي</div>`;
   const countries = (_currentMarket === 'sa') ? '20' : '5';
   const calIframe = document.createElement('iframe');
   calIframe.src = `https://sslecal2.investing.com?columns=exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous&features=datepicker,timezone&countries=${countries}&calType=week&timeZone=23&lang=3`;
@@ -5380,11 +5471,11 @@ async function loadCalendar() {
  
   // ── News Section (Arabic translated headlines) ──
   const newsSection = document.createElement('div');
-  newsSection.innerHTML = `<div style="font-size:13px;font-weight:600;color:var(--text1);margin-bottom:8px;padding:0 4px">📰 آخر الأخبار <span id="news-status" style="font-weight:400;font-size:11px;opacity:.6"></span></div>`;
+  newsSection.innerHTML = `<div style="font-size:13px;font-weight:600;color:var(--text1);margin-bottom:8px;padding:0 4px"><svg class="ic" aria-hidden="true"><use href="#i-news"/></svg> آخر الأخبار <span id="news-status" style="font-weight:400;font-size:11px;opacity:.6"></span></div>`;
   const newsListEl = document.createElement('div');
   newsListEl.id = 'news-list';
   newsListEl.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
-  newsListEl.innerHTML = '<div style="text-align:center;padding:20px;opacity:.5;font-size:13px">⏳ جاري تحميل الأخبار...</div>';
+  newsListEl.innerHTML = '<div style="text-align:center;padding:20px;opacity:.5;font-size:13px"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> جاري تحميل الأخبار...</div>';
   newsSection.appendChild(newsListEl);
   wrapper.appendChild(newsSection);
  
@@ -5473,7 +5564,7 @@ async function loadTranslatedNews(container, isDark) {
     });
  
   } catch(err) {
-    container.innerHTML = `<div style="text-align:center;padding:20px;opacity:.5;font-size:13px">⚠️ تعذّر تحميل الأخبار: ${err.message}</div>`;
+    container.innerHTML = `<div style="text-align:center;padding:20px;opacity:.5;font-size:13px"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> تعذّر تحميل الأخبار: ${err.message}</div>`;
     if (statusEl) statusEl.textContent = '';
   }
 }
@@ -5495,8 +5586,8 @@ function openDetail(symbol, data, market, source = 'foras') {
  
   const openTrade = _trades.find(t => t.symbol === symbol && t.status === 'open');
   const btn = document.getElementById('btnBuyDetail');
-  if (openTrade) { btn.textContent = '🛒 شراء (عندك مركز)'; btn.classList.add('bought'); }
-  else { btn.textContent = '🛒 شراء'; btn.classList.remove('bought'); }
+  if (openTrade) { btn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg> شراء (عندك مركز)'; btn.classList.add('bought'); }
+  else { btn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg> شراء'; btn.classList.remove('bought'); }
   document.getElementById('buyFormDetail').classList.remove('open');
   document.getElementById('saveIndicator').textContent = '';
  
@@ -5536,10 +5627,10 @@ function openDetail(symbol, data, market, source = 'foras') {
     document.getElementById('detailLevels').innerHTML = `
       <div class="tl-title">مستويات التداول</div>
       <div class="tl-grid">
-        <div class="tl-item tl-entry"><div class="tl-item-label">🎯 نقطة الدخول</div><div class="tl-item-val">$${data.entry}</div></div>
-        <div class="tl-item tl-stop"><div class="tl-item-label">🛑 وقف الخسارة</div><div class="tl-item-val">$${data.stop_loss}</div></div>
-        <div class="tl-item tl-t1"><div class="tl-item-label">🟢 الهدف الأول</div><div class="tl-item-val">$${data.target1}</div></div>
-        <div class="tl-item tl-t2"><div class="tl-item-label">🚀 الهدف الثاني</div><div class="tl-item-val">$${data.target2 || '—'}</div></div>
+        <div class="tl-item tl-entry"><div class="tl-item-label"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> نقطة الدخول</div><div class="tl-item-val">$${data.entry}</div></div>
+        <div class="tl-item tl-stop"><div class="tl-item-label"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> وقف الخسارة</div><div class="tl-item-val">$${data.stop_loss}</div></div>
+        <div class="tl-item tl-t1"><div class="tl-item-label"><svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg> الهدف الأول</div><div class="tl-item-val">$${data.target1}</div></div>
+        <div class="tl-item tl-t2"><div class="tl-item-label"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> الهدف الثاني</div><div class="tl-item-val">$${data.target2 || '—'}</div></div>
       </div>`;
   } else {
     document.getElementById('detailLevels').innerHTML = '<div class="tl-title" style="color:var(--text2)">مستويات التداول ستُضاف بعد التحديث</div>';
@@ -5553,19 +5644,19 @@ function openDetail(symbol, data, market, source = 'foras') {
     const rsiOk = rsi && rsi >= 23 && rsi <= 27;
     document.getElementById('detailLayers').innerHTML = `
       <div class="layer-card">
-        <div class="layer-name">📊 RSI</div>
+        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> RSI</div>
         <div class="layer-val" style="color:${rsiColor(rsi)}">${rsi ? rsi.toFixed(1) : '—'}</div>
-        <div style="font-size:10px;color:var(--text2)">${rsiOk ? '✅ في المنطقة المثالية 23-27' : rsi < 23 ? '⚠️ منخفض جداً' : rsi > 35 ? '❌ فوق المستهدف' : '🟡 قريب'}</div>
+        <div style="font-size:10px;color:var(--text2)">${rsiOk ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> في المنطقة المثالية 23-27' : rsi < 23 ? '<svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> منخفض جداً' : rsi > 35 ? '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg> فوق المستهدف' : '<svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg> قريب'}</div>
       </div>
       <div class="layer-card">
-        <div class="layer-name">📈 MACD</div>
+        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg> MACD</div>
         <div class="layer-val" style="color:${data.macd_improving ? 'var(--green)' : 'var(--text2)'}">${data.macd_improving ? '↗️' : '—'}</div>
-        <div style="font-size:10px;color:var(--text2)">${data.macd_improving ? 'يتحسن ✅' : 'ينتظر تأكيد'}</div>
+        <div style="font-size:10px;color:var(--text2)">${data.macd_improving ? 'يتحسن <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>' : 'ينتظر تأكيد'}</div>
       </div>
       <div class="layer-card">
         <div class="layer-name">〽️ المتوسطات</div>
         <div class="layer-val" style="color:${data.ma_recovering ? 'var(--green)' : 'var(--text2)'}">${data.ma_recovering ? '↗️' : '↘️'}</div>
-        <div style="font-size:10px;color:var(--text2)">${data.ma_recovering ? 'يستعيد ✅' : 'تحت المتوسطات'}</div>
+        <div style="font-size:10px;color:var(--text2)">${data.ma_recovering ? 'يستعيد <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>' : 'تحت المتوسطات'}</div>
       </div>
     `;
   } else {
@@ -5574,17 +5665,17 @@ function openDetail(symbol, data, market, source = 'foras') {
     const p = typeof data.score === 'number' ? Math.max(0, 1 - data.score / 0.10) : 0;
     document.getElementById('detailLayers').innerHTML = `
       <div class="layer-card">
-        <div class="layer-name">📊 كلاسيكي</div>
+        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> كلاسيكي</div>
         <div class="layer-val" style="color:${confColor(p*100)}">${(p*100).toFixed(0)}%</div>
         <div class="layer-bar"><div class="layer-fill" style="width:${p*100}%;background:${confColor(p*100)}"></div></div>
       </div>
       <div class="layer-card">
-        <div class="layer-name">🌊 وايكوف</div>
+        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg> وايكوف</div>
         <div class="layer-val" style="color:${confColor(w*100)}">${(w*100).toFixed(0)}%</div>
         <div class="layer-bar"><div class="layer-fill" style="width:${w*100}%;background:${confColor(w*100)}"></div></div>
       </div>
       <div class="layer-card">
-        <div class="layer-name">🌀 إليوت</div>
+        <div class="layer-name"><svg class="ic" aria-hidden="true"><use href="#i-spiral"/></svg> إليوت</div>
         <div class="layer-val" style="color:${confColor(e*100)}">${(e*100).toFixed(0)}%</div>
         <div class="layer-bar"><div class="layer-fill" style="width:${e*100}%;background:${confColor(e*100)}"></div></div>
       </div>
@@ -5598,7 +5689,7 @@ function openDetail(symbol, data, market, source = 'foras') {
       const d = n.time ? new Date(n.time * 1000).toLocaleDateString('ar-SA') : '';
       return `<div class="news-item"><a href="${n.link}" target="_blank">${n.title}</a><div class="news-meta">${n.publisher}${d ? ' · ' + d : ''}</div></div>`;
     }).join('');
-    newsEl.innerHTML = `<div class="news-title">📰 آخر الأخبار</div>${newsHtml}`;
+    newsEl.innerHTML = `<div class="news-title"><svg class="ic" aria-hidden="true"><use href="#i-news"/></svg> آخر الأخبار</div>${newsHtml}`;
     newsEl.style.display = '';
   } else {
     newsEl.style.display = 'none';
@@ -5651,14 +5742,14 @@ window.saveBuyDetail = async function() {
     await setDoc(doc(window._db, 'users', uid, 'portfolio', trade.id), trade);
     try { const m = lsPortLoad(); m[trade.id] = trade; lsPortSave(m); } catch (e) {}
     _trades.push(trade);
-    document.getElementById('saveIndicator').textContent = '✅ أُضيفت إلى محفظتي';
+    document.getElementById('saveIndicator').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> أُضيفت إلى محفظتي';
     document.getElementById('buyFormDetail').classList.remove('open');
-    document.getElementById('btnBuyDetail').textContent = '🛒 شراء (عندك مركز)';
+    document.getElementById('btnBuyDetail').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg> شراء (عندك مركز)';
     document.getElementById('btnBuyDetail').classList.add('bought');
     document.getElementById('buyPriceD').value = '';
     document.getElementById('buyQtyD').value = '';
   } catch(err) {
-    document.getElementById('saveIndicator').textContent = '❌ ' + err.message;
+    document.getElementById('saveIndicator').innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-no"/></svg> ' + err.message;
   }
 };
  
@@ -5798,7 +5889,7 @@ window.toggleMyList = async function(ev, symbol, market, source) {
  
 function paintStar(btn, on) {
   btn.classList.toggle('on', on);
-  btn.textContent = on ? '✓ في قائمتي' : '⭐ أضف لقائمتي';
+  btn.innerHTML = on ? '✓ في قائمتي' : '<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> أضف لقائمتي';
 }
  
 function updateMyListCount() {
@@ -5820,7 +5911,7 @@ function attachStarButton(div, symbol, data, market, source) {
 async function loadMyList() {
   const grid = document.getElementById('grid-mylist');
   const msg  = document.getElementById('mylist-msg');
-  msg.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div>جاري التحميل...</div>';
+  msg.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div>جاري التحميل...</div>';
   if (!_myListLoaded) await mlSync();
   grid.innerHTML = ''; msg.innerHTML = '';
   updateMyListCount();
@@ -5831,9 +5922,9 @@ async function loadMyList() {
  
   if (!rows.length) {
     const other = Object.values(_myList).length;
-    msg.innerHTML = '<div class="empty"><div class="empty-icon">⭐</div>'
+    msg.innerHTML = '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></div>'
       + 'قائمتك فارغة في هذا السوق.<br>افتح الفرص أو الارتكاز واضغط '
-      + '"⭐ أضف لقائمتي" أسفل أي بطاقة تريد متابعتها.'
+      + '"<svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> أضف لقائمتي" أسفل أي بطاقة تريد متابعتها.'
       + (other ? '<br><span style="opacity:.7">عندك ' + other + ' في السوق الآخر.</span>' : '')
       + '</div>';
     return;
