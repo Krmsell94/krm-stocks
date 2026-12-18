@@ -1426,6 +1426,19 @@ button, input, select, textarea { font-family: inherit; }
 .opt-bar i.bad { background:var(--red) }
 
 /* ══ عقود اليوم ══ */
+.sess { margin: 16px 0 4px; }
+.sess-h { display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.sess-h b { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.sess-h span { font-size: 11.5px; color: var(--text3); }
+.sess-k { font-family: var(--mono); font-size: 12px; color: var(--text3); }
+.sess-out { opacity: .62; }
+.opt-sort { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 12px; }
+.td-rank {
+  display: inline-block; min-width: 20px; padding: 1px 5px; margin-inline-end: 2px;
+  border-radius: 5px; background: var(--bg2); color: var(--text3);
+  font-size: 11px; font-weight: 600; font-family: var(--mono); vertical-align: 2px;
+}
 .td-h { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:2px 0 12px }
 .td-h b { font-size:15px; font-weight:700 }
 .td-h span { font-size:11px; color:var(--text3) }
@@ -2100,6 +2113,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <span id="opt-sub">جاري التحميل...</span>
       </div>
       <div id="opt-today"></div>
+      <div id="opt-session"></div>
       <div id="opt-log"></div>
       <div id="opt-note"></div>
       <div id="opt-wrap"></div>
@@ -3813,10 +3827,13 @@ async function loadTodayOptions() {
   try { _todayOpt = await metaDoc('today_options'); }
   catch (e) { _todayOpt = null; }
   paintTodayOptions();
+  // القائمة تحتاج البطاقات لتعرف مَن خرج منها، والسجل لتعرف مَن
+  // ظهر. أيّهما وصل أخيراً يعيد الرسم.
+  try { paintOptSession(); } catch (e) {}
   try { paintFresh(); } catch (e) {}
 }
 
-// البطاقات ثلاث كحدّ أقصى ومرتّبة بالكلفة، فيسقط الرابع من
+// البطاقات ثماني كحدّ أقصى ومرتّبة بالنسبة، فيسقط التاسع من
 // الترتيب وإن كان وضعه قائماً. وبلا هذين السطرين يبدو الاختفاء
 // فشلاً والظهور إشارةً جديدة — وليس أيّهما صحيحاً.
 function _logRow(sym, side) {
@@ -4068,16 +4085,46 @@ function _priceAge(updated, p) {
        + '<br>تحقّق من السعر في وسيطك قبل الأمر.</div>';
 }
 
+/* ترتيب «عقود اليوم».
+   المحرّك يرتّب بالنسبة وحدها، فالسهم الغالي يتصدّر دائماً ويزحم
+   الأرخص. هنا يعاد الترتيب في المتصفّح بلا طلبٍ جديد — البيانات
+   كلّها محمّلة أصلاً. الرتبة الأصلية تبقى محفوظة في p.rank. */
+const OPT_SORTS = {
+  best:  ['الأفضل', (a, b) =>
+            (a.eligible === b.eligible ? 0 : a.eligible ? -1 : 1)
+            || (b.ratio || 0) - (a.ratio || 0)],
+  cheap: ['الأرخص', (a, b) => (a.cost ?? 1e12) - (b.cost ?? 1e12)],
+  soon:  ['الأقرب انتهاءً', (a, b) => (a.dte ?? 999) - (b.dte ?? 999)],
+};
+let _optSort = 'best';
+try { _optSort = localStorage.getItem('krm_opt_sort') || 'best'; } catch (e) {}
+if (!OPT_SORTS[_optSort]) _optSort = 'best';
+
+window.setOptSort = function (k) {
+  if (!OPT_SORTS[k]) return;
+  _optSort = k;
+  try { localStorage.setItem('krm_opt_sort', k); } catch (e) {}
+  paintTodayOptions();
+};
+
 function paintTodayOptions() {
   const el = document.getElementById('opt-today');
   if (!el) return;
   const d = _todayOpt;
   if (!d) { el.innerHTML = ''; return; }
-  const picks = Array.isArray(d.picks) ? d.picks : [];
+  const picks = (Array.isArray(d.picks) ? d.picks : [])
+                  .slice().sort(OPT_SORTS[_optSort][1]);
 
   let html = '<div class="td-h"><b><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> عقود اليوم</b>'
     + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
     + (d.updated ? ' · ' + _ksaFull(d.updated) : '') + '</span></div>';
+
+  if (picks.length > 1) {
+    html += '<div class="opt-sort">' + Object.keys(OPT_SORTS).map(k =>
+        '<button class="subnav-btn' + (k === _optSort ? ' active' : '') + '"'
+      + ' onclick="setOptSort(\'' + k + '\')">' + OPT_SORTS[k][0] + '</button>'
+    ).join('') + '</div>';
+  }
 
   if (!picks.length) {
     html += '<div class="td-none">لا مرشّح اليوم.<br>'
@@ -4092,7 +4139,9 @@ function paintTodayOptions() {
     const up = p.side === 'c';
     const lg = _logRow(p.sym, p.side);
     return '<div class="td-card' + (p.eligible ? '' : ' warn') + '">'
-      + '<div class="td-top"><span class="td-sym">' + p.sym + '  <span style="font-size:13px;font-weight:600;color:var(--text2)">$' + Number(p.spot).toFixed(2) + '</span></span>'
+      + '<div class="td-top"><span class="td-sym">'
+      +   (p.rank ? '<span class="td-rank" title="ترتيب المحرّك بالنسبة">#' + p.rank + '</span> ' : '')
+      +   p.sym + '  <span style="font-size:13px;font-weight:600;color:var(--text2)">$' + Number(p.spot).toFixed(2) + '</span></span>'
       +   '<span class="td-dir ' + (up ? 'up' : 'dn') + '">' + (up ? '↑ صاعد' : '↓ هابط') + ' · ' + p.setup + '</span></div>'
       + '<div class="td-body">'
       +   _sinceLine(lg)
@@ -4188,6 +4237,7 @@ async function loadOptLog() {
   const el = document.getElementById('opt-log');
   if (!el) return;
   try { _optLog = await metaDoc('log'); } catch (e) { _optLog = null; }
+  try { paintOptSession(); } catch (e) {}
   paintOptLog();
   // البطاقات تُرسم قبل وصول السجل، فتُعاد الآن ومعها سطر الاستمرارية
   try { paintTodayOptions(); } catch (e) {}
@@ -4219,6 +4269,62 @@ function _dur(d) {
   const h = Math.floor(d / 60), mm = d % 60;
   if (h < 24) return h + ' س' + (mm ? ' ' + mm + ' د' : '');
   return Math.floor(h / 24) + ' ي ' + (h % 24) + ' س';
+}
+
+/* ظهر اليوم — سجلّ الجلسة.
+   البطاقات فوق تتبدّل كل دورة: ما كان مرشّحاً الساعة ٥:٣٠ قد يختفي
+   السادسة، فتفقد أثره ولا تعرف أنك رأيته. المحرّك يقيّد كل مرشّح
+   أول ظهوره بسعره تلك اللحظة (صفّ واحد لكل سهم في اليوم)، فهذه
+   القائمة تقرأ من ذلك القيد لا من ذاكرة المتصفّح — تبقى بعد
+   التحديث، وتظهر على جوالك كما على الماك. */
+function paintOptSession() {
+  const el = document.getElementById('opt-session');
+  if (!el) return;
+  const rows = (_optLog && Array.isArray(_optLog.rows)) ? _optLog.rows : [];
+  // يوم الجلسة من المحرّك نفسه لا من ساعة الجهاز: الجلسة الأمريكية
+  // كلّها داخل يوم UTC واحد، وحساب التاريخ محلياً يزيغ بعد منتصف
+  // الليل بتوقيت الرياض.
+  const day = (_todayOpt && _todayOpt.date)
+            || rows.reduce((m, r) => (r.day > m ? r.day : m), '');
+  if (!day) { el.innerHTML = ''; return; }
+
+  const mine = rows.filter(r => r.day === day);
+  if (!mine.length) { el.innerHTML = ''; return; }
+
+  // مَن ما زال في البطاقات الآن
+  const live = new Set(((_todayOpt && _todayOpt.picks) || [])
+                        .map(p => p.sym + ':' + p.side));
+
+  mine.sort((a, b) => String(a.seen).localeCompare(String(b.seen)));
+
+  const pc = v => '<span class="' + (v >= 0 ? 'up' : 'dn') + '">'
+                + (v >= 0 ? '+' : '') + v + '%</span>';
+
+  let h = '<div class="sess"><div class="sess-h">'
+    + '<b><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> ظهر اليوم</b>'
+    + '<span>' + mine.length + ' فرصة · تبقى هنا ولو خرجت من المرشّحات أعلاه</span>'
+    + '</div><div class="lg-scroll"><table class="lg-tbl"><thead><tr>'
+    + '<th>العقد</th><th>ظهر</th><th>دفعت وقتها</th><th>أعلى خروج صافي</th>'
+    + '<th>الآن</th><th>الحالة</th></tr></thead><tbody>';
+
+  for (const r of mine) {
+    const still = live.has(r.sym + ':' + r.side);
+    const b = (r.best_pct != null) ? _net(r, 'best') : null;
+    const n = (r.now_pct  != null) ? _net(r, 'now')  : null;
+    h += '<tr' + (still ? '' : ' class="sess-out"') + '>'
+      +  '<td><b>' + _esc(r.sym) + '</b> ' + (r.side === 'c' ? 'CALL' : 'PUT')
+      +    ' <span class="sess-k">' + _esc(String(r.strike)) + '</span></td>'
+      +  '<td>' + _ksa(r.seen, false) + '</td>'
+      +  '<td>' + (r.cost0 != null ? '$' + Number(r.cost0).toLocaleString('en-US') : '—') + '</td>'
+      +  '<td>' + (b != null ? pc(b) : '—') + '</td>'
+      +  '<td>' + (n != null ? pc(n) : '—') + '</td>'
+      +  '<td>' + (r.hit_target ? '<span class="lg-tag t">لمس الهدف</span>'
+                 : r.hit_stop   ? '<span class="lg-tag s">كسر الوقف</span>'
+                 : still        ? '<span class="lg-tag o">في المرشّحات</span>'
+                                : '<span class="lg-tag o">خرج من المرشّحات</span>') + '</td>'
+      +  '</tr>';
+  }
+  el.innerHTML = h + '</tbody></table></div></div>';
 }
 
 function paintOptLog() {

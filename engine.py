@@ -352,7 +352,14 @@ def _one_option(sym):
             continue
         n = (d - today).days
         if n >= 2:
-            cands.append((e, n, d.weekday() == 4))
+            # حين تقع الجمعة عطلةً (الكريسماس، رأس السنة) تُرحَّل
+            # عقودها إلى الخميس الذي قبلها. اشتراط الجمعة وحدها كان
+            # يتخطّى ذلك الخميس ويقفز إلى الجمعة التالية — ففي ١٨
+            # ديسمبر ٢٠٢٦ قفز من ٦ أيام إلى ٢١، وضاعف الكلفة معه.
+            nx = d + timedelta(days=1)
+            wk = d.weekday() == 4 or (
+                 d.weekday() == 3 and nx in _holidays(nx.year))
+            cands.append((e, n, wk))
     if not cands:
         return None
     fri = [c for c in cands if c[2]]
@@ -455,7 +462,7 @@ import bisect as _bisect
 import math as _math
 
 RATIO_MIN  = 1.00      # تحتها الثمن ضدّك
-MAX_PICKS  = 3
+MAX_PICKS  = 8
 TARGET_PCT = 3.0       # الهدف المقيس: يُؤخذ عند اللمس
 
 
@@ -647,6 +654,11 @@ def pick_today(recs, chains):
     # المؤهّل أولاً، ثم الأعلى نسبةً
     cand.sort(key=lambda x: (not x["eligible"], -x["ratio"]))
     picks = cand[:MAX_PICKS]
+    # الرتبة كما يراها المحرّك قبل أي ترتيب في الموقع. بها يبقى
+    # القياس قابلاً للمقارنة مع ما قبل التوسعة: rank<=3 هي العيّنة
+    # نفسها التي كانت تُسجَّل وحدها.
+    for i, p in enumerate(picks):
+        p["rank"] = i + 1
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     payload = {
         "updated": stamp,
