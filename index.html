@@ -2969,24 +2969,49 @@ window.switchTab = function(tab, el) {
   syncGroup(tab);
 };
 
-/* ختم الإصدار: تاريخ آخر تعديل للملف نفسه كما يرسله الخادم. ليس
-   رقماً نكتبه يدوياً فينسى، بل حقيقة من الشبكة — إن تطابق مع آخر
-   نشر فالنسخة وصلت، وإن تأخّر فالجهاز على ذاكرة قديمة. */
-(async () => {
+/* ختم الإصدار والتحديث التلقائي.
+   الختم كان يسأل الخادم عن تاريخ الملف ويعرضه — فيعرض تاريخ الجديد
+   حتى لو كانت الصفحة المحمَّلة قديمة من ذاكرة الجهاز. أي أنه يكذب في
+   الحالة الوحيدة التي وُضع ليكشفها. الآن يعرض تاريخ الصفحة المحمَّلة
+   فعلاً (document.lastModified)، ويقارنه بالخادم: إن كان الخادم أحدث
+   أعاد التحميل وحده، مرّة واحدة لكل نسخة، ولا يقاطعك وأنت تكتب. */
+(() => {
   const els = document.querySelectorAll('#buildStamp, [data-build]');
-  if (!els.length) return;
   const put = t => els.forEach(el => {
     el.textContent = t;
-    el.title = 'تاريخ نشر النسخة التي تراها الآن (UTC)';
+    el.title = 'تاريخ النسخة المحمَّلة على هذا الجهاز (UTC)';
   });
-  try {
-    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
-    const lm = r.headers.get('last-modified');
-    const d = lm ? new Date(lm) : null;
-    put(d && !isNaN(d)
-      ? 'build ' + d.toISOString().slice(0, 16).replace('T', ' ') + 'Z'
-      : 'build —');
-  } catch (e) { put('build —'); }
+  const fmt = d => 'build ' + d.toISOString().slice(0, 16).replace('T', ' ') + 'Z';
+  const mine = new Date(document.lastModified);
+  const mineOk = !isNaN(mine);
+  put(mineOk ? fmt(mine) : 'build —');
+
+  async function check() {
+    if (!mineOk) return;
+    try {
+      const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+      const lm = r.headers.get('last-modified');
+      const srv = lm ? new Date(lm) : null;
+      if (!srv || isNaN(srv) || srv - mine <= 2000) return;
+
+      const tag = 'v=' + srv.getTime();
+      const key = 'krm_reload_' + srv.getTime();
+      let tried = location.search.indexOf(tag) !== -1;
+      try { tried = tried || sessionStorage.getItem(key) === '1'; } catch (e) {}
+      const a = document.activeElement;
+      const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+      if (!tried && !typing) {
+        try { sessionStorage.setItem(key, '1'); } catch (e) {}
+        location.replace(location.pathname + '?' + tag + location.hash);
+        return;
+      }
+      put(fmt(mine) + ' · يوجد أحدث');
+    } catch (e) {}
+  }
+  check();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') check();
+  });
 })();
 
 /* القفل الثالث: سفاري في تبويبٍ عادي يتجاهل إعداد التكبير في
