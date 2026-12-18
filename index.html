@@ -1609,10 +1609,6 @@ button, input, select, textarea { font-family: inherit; }
      ونستعمل dvh لا vh: ١٠٠vh على iOS تحسب الشاشة بشريط العنوان
      مخفيّاً، فتُقصّ الصفحة من أسفل عند ظهوره. */
   body { min-height: 100dvh; }
-  .mobile-topbar {
-    padding-top: calc(10px + env(safe-area-inset-top));
-    position: sticky; top: 0; z-index: 40;
-  }
   .bottom-nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 
   /* التحديد بالسحب يجعل اللمس يبدو كصفحة ويب لا كتطبيق — نُبقيه في
@@ -1762,10 +1758,13 @@ button, input, select, textarea { font-family: inherit; }
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 11px 13px;
+    /* حشوة الجزيرة الديناميكية هنا لا في قاعدة سابقة: الاختصار
+       padding يمحو أي padding-top كُتب قبله بالخصوصية نفسها، وهكذا
+       زحفت الأزرار تحت الجزيرة. في تبويب سفاري العادي القيمة صفر. */
+    padding: calc(11px + env(safe-area-inset-top)) 13px 11px;
+    /* مصمتة: الشفافية مع التغبيش جعلت المحتوى المارّ تحتها يظهر
+       ضباباً خلف ساعة النظام وبطاريته. */
     background: var(--sidebar-bg);
-    background: color-mix(in srgb, var(--sidebar-bg) 92%, transparent);
-    backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--sidebar-border);
     position: sticky;
     top: 0;
