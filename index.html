@@ -1453,6 +1453,12 @@ button, input, select, textarea { font-family: inherit; }
 .cap-in input { border: 0; outline: 0; background: transparent; width: 92px;
   font: inherit; font-size: 16px; color: var(--text1); padding: 0; }
 .cap-note { font-size: 11.5px; color: var(--text3); }
+.cap-tog { display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text2); cursor: pointer; }
+.cap-tog input { accent-color: var(--brass); width: 15px; height: 15px; }
+.opt-hidden { margin-top: 9px; font-size: 12px; color: var(--text3);
+  padding: 7px 10px; border-radius: 8px; background: var(--bg2); }
+.opt-row .cap-fit { margin: 8px 10px 10px; }
 .cap-fit { margin-top: 7px; font-size: 12px; color: var(--text2);
   padding: 5px 9px; border-radius: 7px; background: var(--bg2); }
 .cap-fit.warn { color: var(--amber, var(--text2)); }
@@ -3910,6 +3916,16 @@ function _conBlock(p, up) {
 
 /* ترجمة الكلفة إلى رأس المال: كم عقداً، وكم نسبةً من المال.
    لا حكم هنا ولا توصية — حسابٌ على رقمه هو. */
+// العربية تميّز المفرد والمثنّى، والعدد ٣–١٠ يأخذ جمع قلّة وما
+// فوقه يأخذ المفرد منصوباً. «٢ عقدين» و«٨ عقداً» كلاهما خطأ.
+function _conWord(n, adj) {
+  const a = adj ? ' ' + adj : '';
+  if (n === 1) return 'عقدٌ واحد' + (adj ? ' ' + adj : '');
+  if (n === 2) return 'عقدان' + (adj ? ' ' + adj + 'ان' : '');
+  if (n % 100 >= 3 && n % 100 <= 10) return n + ' عقود' + (adj ? ' ' + adj + 'ة' : '');
+  return n + ' عقداً' + (adj ? ' ' + adj + 'اً' : '');
+}
+
 function _capFit(cost) {
   if (!_capital || !(cost > 0)) return '';
   const n = Math.floor(_capital / cost);
@@ -3918,8 +3934,7 @@ function _capFit(cost) {
     return '<div class="cap-fit no">عقد واحد = $' + Number(cost).toLocaleString('en-US')
          + ' · أكثر من رأس مالك ($' + _capital.toLocaleString('en-US') + ')</div>';
   }
-  // العربية تميّز المفرد والمثنّى، والعدد ٣–١٠ يأخذ جمع قلّة
-  // وما فوقه يأخذ المفرد منصوباً. «٢ عقدين» و«٣٥ عقود» خطأ.
+  // «يكفي» تنصب مفعولها
   const word = n === 1 ? 'عقداً واحداً'
              : n === 2 ? 'عقدين'
              : (n % 100 >= 3 && n % 100 <= 10) ? n + ' عقود'
@@ -4164,6 +4179,7 @@ async function _loadCapital() {
       _capital = v;
       try { localStorage.setItem('krm_capital', String(v)); } catch (e) {}
       paintTodayOptions();
+      try { paintOptions(); } catch (e) {}
     }
   } catch (e) {}
 }
@@ -4173,6 +4189,7 @@ window.setCapital = function (raw) {
   _capital = v;
   try { localStorage.setItem('krm_capital', String(v)); } catch (e) {}
   paintTodayOptions();
+  try { paintOptions(); } catch (e) {}
   (async () => {
     try {
       await waitForDB();
@@ -4593,6 +4610,26 @@ window.optPick = async function(sym) {
 window.optDir = function(d) { _optDir = d; paintOptions(); };
 window.optExp = function(e) { _optExp = e; paintOptions(); };
 
+/* ضوابط عرض المستكشف: كم عقداً يظهر، وهل يُخفى ما لا يكفيه
+   رأس المال. محفوظة فلا تُعاد في كل زيارة. */
+let _optLimit = 6, _optAfford = false;
+try {
+  const a = localStorage.getItem('krm_opt_limit');
+  if (a !== null) _optLimit = Number(a) || 0;
+  _optAfford = localStorage.getItem('krm_opt_afford') === '1';
+} catch (e) {}
+
+window.optLimit = function (n) {
+  _optLimit = Number(n) || 0;
+  try { localStorage.setItem('krm_opt_limit', String(_optLimit)); } catch (e) {}
+  paintOptions();
+};
+window.optAfford = function (on) {
+  _optAfford = !!on;
+  try { localStorage.setItem('krm_opt_afford', on ? '1' : '0'); } catch (e) {}
+  paintOptions();
+};
+
 function paintOptions() {
   const wrap = document.getElementById('opt-wrap');
   const note = document.getElementById('opt-note');
@@ -4665,6 +4702,23 @@ function paintOptions() {
          +  '</div>';
   }
 
+  // ضوابط العرض — تُرسم دائماً، فرأس المال يُكتب هنا كما في عقود اليوم
+  html += '<div class="cap-row"><label for="capIn2">رأس المال للعقود</label>'
+       +  '<span class="cap-in">$<input id="capIn2" type="text" inputmode="numeric" '
+       +    'value="' + (_capital ? _capital.toLocaleString('en-US') : '') + '" placeholder="0" '
+       +    'onchange="setCapital(this.value)"></span>'
+       +  (_capital
+            ? '<label class="cap-tog"><input type="checkbox"' + (_optAfford ? ' checked' : '')
+              + ' onchange="optAfford(this.checked)"> ضمن رأس مالي فقط</label>'
+            : '<span class="cap-note">اكتبه لتصفية ما لا يكفيه</span>')
+       +  '</div>';
+
+  html += '<div class="opt-ask">كم عقداً يظهر؟</div><div class="opt-seg">'
+       +  [[4,'٤'],[6,'٦'],[12,'١٢'],[0,'الكل']].map(([n,lab]) =>
+            '<button class="' + (_optLimit === n ? 'on' : '') + '" onclick="optLimit(' + n + ')">'
+            + lab + '</button>').join('')
+       +  '</div>';
+
   // ⑤ العقود
   const spot = Number(cur.spot);
   const pick = rows.filter(r => r.s === _optDir && r.e === _optExp);
@@ -4682,8 +4736,26 @@ function paintOptions() {
     return { r, be, need, prob, cost: r.m * 100 };
   }).sort((a, b) => (b.prob || 0) - (a.prob || 0));
 
-  if (!cards.length) {
-    html += '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>لا عقود مسعّرة لهذا الاختيار</div>';
+  // الترتيب بالاحتمال، فـ«الأفضل» هي الأولى. التصفية بعده لا قبله،
+  // حتى يبقى العدد المحجوب معلوماً ويُذكر للمستخدم بدل أن يختفي صامتاً.
+  const total = cards.length;
+  let shown = cards;
+  let hidden = 0;
+  if (_optAfford && _capital > 0) {
+    shown = shown.filter(x => x.cost <= _capital);
+    hidden = total - shown.length;
+  }
+  const cut = _optLimit > 0 && shown.length > _optLimit;
+  const more = cut ? shown.length - _optLimit : 0;
+  if (cut) shown = shown.slice(0, _optLimit);
+
+  if (!shown.length) {
+    html += '<div class="empty"><div class="empty-icon"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></div>'
+         +  (hidden
+              ? 'كل العقود المتاحة (' + total + ') تتجاوز $' + _capital.toLocaleString('en-US')
+                + '<br><span style="font-size:12px;color:var(--text3)">أزل التصفية أو ارفع رأس المال</span>'
+              : 'لا عقود مسعّرة لهذا الاختيار')
+         +  '</div>';
     wrap.innerHTML = html; return;
   }
 
@@ -4691,7 +4763,7 @@ function paintOptions() {
   let atmK = null, atmD = 1e9;
   pick.forEach(r => { const d = Math.abs(r.k - spot); if (d < atmD) { atmD = d; atmK = r.k; } });
 
-  html += '<div class="opt-list">' + cards.map(x => {
+  html += '<div class="opt-list">' + shown.map(x => {
     const r = x.r;
     const money = (_optDir === 'c' ? r.k <= spot : r.k >= spot);
     const pb = x.prob == null ? '—' : Math.round(x.prob) + '%';
@@ -4711,8 +4783,16 @@ function paintOptions() {
       + (x.prob == null ? ''
          : '<div class="opt-bar"><i class="' + pc + '" style="width:'
            + Math.max(2, Math.min(100, x.prob)).toFixed(0) + '%"></i></div>')
+      + _capFit(x.cost)
       + '</div>';
   }).join('') + '</div>';
+
+  if (hidden || more) {
+    html += '<div class="opt-hidden">'
+         +  (hidden ? '<b>' + _conWord(hidden) + '</b> فوق رأس مالك — مخفيّ. ' : '')
+         +  (more ? '<b>' + _conWord(more, 'إضافي') + '</b> مطابق — غيّر العدد أعلاه لرؤيته.' : '')
+         +  '</div>';
+  }
 
   html += '<div class="opt-foot">'
     + '«تدفع» سعر عقد واحد (١٠٠ سهم) عند منتصف العرض والطلب. '
