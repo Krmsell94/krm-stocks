@@ -1426,6 +1426,38 @@ button, input, select, textarea { font-family: inherit; }
 .opt-bar i.bad { background:var(--red) }
 
 /* ══ عقود اليوم ══ */
+/* قسم يُطوى */
+.fold { margin: 2px 0; }
+.fold > summary {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; cursor: pointer; list-style: none;
+  padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--bg2); user-select: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: "+"; margin-inline-start: auto; font-family: var(--mono);
+  font-size: 15px; color: var(--text3); line-height: 1;
+}
+.fold[open] > summary::after { content: "−"; }
+.fold > summary b { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.fold > summary span { font-size: 11.5px; color: var(--text3); }
+.fold[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+/* رأس المال */
+.cap-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin: 10px 0 2px; }
+.cap-row label { font-size: 12.5px; color: var(--text2); }
+.cap-in { display: inline-flex; align-items: center; gap: 3px;
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 9px;
+  background: var(--bg); font-family: var(--mono); color: var(--text3); }
+.cap-in input { border: 0; outline: 0; background: transparent; width: 92px;
+  font: inherit; font-size: 16px; color: var(--text1); padding: 0; }
+.cap-note { font-size: 11.5px; color: var(--text3); }
+.cap-fit { margin-top: 7px; font-size: 12px; color: var(--text2);
+  padding: 5px 9px; border-radius: 7px; background: var(--bg2); }
+.cap-fit.warn { color: var(--amber, var(--text2)); }
+.cap-fit.no { color: var(--red); background: color-mix(in srgb, var(--red) 9%, transparent); }
+
 .sess { margin: 16px 0 4px; }
 .sess-h { display: flex; align-items: baseline; justify-content: space-between;
   gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -3827,6 +3859,7 @@ async function loadTodayOptions() {
   try { _todayOpt = await metaDoc('today_options'); }
   catch (e) { _todayOpt = null; }
   paintTodayOptions();
+  try { _loadCapital(); } catch (e) {}
   // القائمة تحتاج البطاقات لتعرف مَن خرج منها، والسجل لتعرف مَن
   // ظهر. أيّهما وصل أخيراً يعيد الرسم.
   try { paintOptSession(); } catch (e) {}
@@ -3870,7 +3903,29 @@ function _conBlock(p, up) {
     +   (d != null ? ' · بعد ' + (d === 0 ? 'اليوم' : d === 1 ? 'يوم واحد' : d + ' أيام') : '')
     +   '</span>'
     +   '<button class="cp" type="button" data-con="' + name + '">نسخ العقد</button>'
-    + '</div></div>';
+    + '</div>'
+    + _capFit(p.cost)
+    + '</div>';
+}
+
+/* ترجمة الكلفة إلى رأس المال: كم عقداً، وكم نسبةً من المال.
+   لا حكم هنا ولا توصية — حسابٌ على رقمه هو. */
+function _capFit(cost) {
+  if (!_capital || !(cost > 0)) return '';
+  const n = Math.floor(_capital / cost);
+  const pct = Math.round(cost / _capital * 100);
+  if (n < 1) {
+    return '<div class="cap-fit no">عقد واحد = $' + Number(cost).toLocaleString('en-US')
+         + ' · أكثر من رأس مالك ($' + _capital.toLocaleString('en-US') + ')</div>';
+  }
+  // العربية تميّز المفرد والمثنّى، والعدد ٣–١٠ يأخذ جمع قلّة
+  // وما فوقه يأخذ المفرد منصوباً. «٢ عقدين» و«٣٥ عقود» خطأ.
+  const word = n === 1 ? 'عقداً واحداً'
+             : n === 2 ? 'عقدين'
+             : (n % 100 >= 3 && n % 100 <= 10) ? n + ' عقود'
+             : n + ' عقداً';
+  return '<div class="cap-fit' + (pct > 50 ? ' warn' : '') + '">يكفي <b>' + word + '</b>'
+       + ' · العقد الواحد <b>' + pct + '%</b> من رأس مالك</div>';
 }
 
 function _daysTo(exp) {
@@ -4089,6 +4144,61 @@ function _priceAge(updated, p) {
    المحرّك يرتّب بالنسبة وحدها، فالسهم الغالي يتصدّر دائماً ويزحم
    الأرخص. هنا يعاد الترتيب في المتصفّح بلا طلبٍ جديد — البيانات
    كلّها محمّلة أصلاً. الرتبة الأصلية تبقى محفوظة في p.rank. */
+/* رأس المال المخصّص للعقود.
+   يُحفظ في فايربيس تحت حساب المستخدم فيتبعك بين الماك والجوال،
+   ومعه نسخة محلّية تُقرأ فوراً عند الفتح فلا تنتظر الشبكة. لا
+   يغيّر ما يرشّحه المحرّك — يترجم الكلفة إلى لغتك: كم عقداً
+   تكفيه، وكم من رأس مالك يأكله العقد الواحد. */
+let _capital = 0;
+try { _capital = Number(localStorage.getItem('krm_capital')) || 0; } catch (e) {}
+
+async function _loadCapital() {
+  try {
+    await waitForDB();
+    const uid = localStorage.getItem('_krm_uid');
+    if (!uid) return;
+    const { doc, getDoc } = window._firestoreOps;
+    const d = await getDoc(doc(window._db, 'users', uid, 'settings', 'options'));
+    const v = d.exists() ? Number(d.data().capital) : NaN;
+    if (Number.isFinite(v) && v !== _capital) {
+      _capital = v;
+      try { localStorage.setItem('krm_capital', String(v)); } catch (e) {}
+      paintTodayOptions();
+    }
+  } catch (e) {}
+}
+
+window.setCapital = function (raw) {
+  const v = Math.max(0, Math.round(Number(String(raw).replace(/[^\d.]/g, '')) || 0));
+  _capital = v;
+  try { localStorage.setItem('krm_capital', String(v)); } catch (e) {}
+  paintTodayOptions();
+  (async () => {
+    try {
+      await waitForDB();
+      const uid = localStorage.getItem('_krm_uid');
+      if (!uid) return;
+      const { doc, setDoc } = window._firestoreOps;
+      await setDoc(doc(window._db, 'users', uid, 'settings', 'options'),
+                   { capital: v }, { merge: true });
+    } catch (e) { /* المحلّي محفوظ على أي حال */ }
+  })();
+};
+
+/* قسم يُطوى. الحالة تُحفظ فلا تعيد فتحه كل مرّة. */
+function _fold(key, head, body, defOpen) {
+  let open = defOpen;
+  try { const v = localStorage.getItem('krm_fold_' + key); if (v !== null) open = v === '1'; } catch (e) {}
+  return '<details class="fold" data-fold="' + key + '"' + (open ? ' open' : '') + '>'
+       + '<summary>' + head + '</summary>' + body + '</details>';
+}
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (d && d.tagName === 'DETAILS' && d.dataset.fold) {
+    try { localStorage.setItem('krm_fold_' + d.dataset.fold, d.open ? '1' : '0'); } catch (err) {}
+  }
+}, true);
+
 const OPT_SORTS = {
   best:  ['الأفضل', (a, b) =>
             (a.eligible === b.eligible ? 0 : a.eligible ? -1 : 1)
@@ -4118,6 +4228,14 @@ function paintTodayOptions() {
   let html = '<div class="td-h"><b><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> عقود اليوم</b>'
     + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
     + (d.updated ? ' · ' + _ksaFull(d.updated) : '') + '</span></div>';
+
+  html += '<div class="cap-row"><label for="capIn">رأس المال للعقود</label>'
+       +  '<span class="cap-in">$<input id="capIn" type="text" inputmode="numeric" '
+       +    'value="' + (_capital ? _capital.toLocaleString('en-US') : '') + '" placeholder="0" '
+       +    'onchange="setCapital(this.value)"></span>'
+       +  (_capital ? '<span class="cap-note">الكلفة أدناه تُقاس عليه</span>'
+                    : '<span class="cap-note">اكتبه لتعرف كم عقداً يكفيه</span>')
+       +  '</div>';
 
   if (picks.length > 1) {
     html += '<div class="opt-sort">' + Object.keys(OPT_SORTS).map(k =>
@@ -4300,10 +4418,7 @@ function paintOptSession() {
   const pc = v => '<span class="' + (v >= 0 ? 'up' : 'dn') + '">'
                 + (v >= 0 ? '+' : '') + v + '%</span>';
 
-  let h = '<div class="sess"><div class="sess-h">'
-    + '<b><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> ظهر اليوم</b>'
-    + '<span>' + mine.length + ' فرصة · تبقى هنا ولو خرجت من المرشّحات أعلاه</span>'
-    + '</div><div class="lg-scroll"><table class="lg-tbl"><thead><tr>'
+  let body = '<div class="lg-scroll"><table class="lg-tbl"><thead><tr>'
     + '<th>العقد</th><th>ظهر</th><th>دفعت وقتها</th><th>أعلى خروج صافي</th>'
     + '<th>الآن</th><th>الحالة</th></tr></thead><tbody>';
 
@@ -4311,7 +4426,7 @@ function paintOptSession() {
     const still = live.has(r.sym + ':' + r.side);
     const b = (r.best_pct != null) ? _net(r, 'best') : null;
     const n = (r.now_pct  != null) ? _net(r, 'now')  : null;
-    h += '<tr' + (still ? '' : ' class="sess-out"') + '>'
+    body += '<tr' + (still ? '' : ' class="sess-out"') + '>'
       +  '<td><b>' + _esc(r.sym) + '</b> ' + (r.side === 'c' ? 'CALL' : 'PUT')
       +    ' <span class="sess-k">' + _esc(String(r.strike)) + '</span></td>'
       +  '<td>' + _ksa(r.seen, false) + '</td>'
@@ -4324,7 +4439,11 @@ function paintOptSession() {
                                 : '<span class="lg-tag o">خرج من المرشّحات</span>') + '</td>'
       +  '</tr>';
   }
-  el.innerHTML = h + '</tbody></table></div></div>';
+  body += '</tbody></table></div>';
+  el.innerHTML = '<div class="sess">' + _fold('sess',
+      '<b><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> ظهر اليوم</b>'
+    + '<span>' + mine.length + ' فرصة · تبقى هنا ولو خرجت من المرشّحات أعلاه</span>',
+      body, true) + '</div>';
 }
 
 function paintOptLog() {
@@ -4354,7 +4473,7 @@ function paintOptLog() {
   const stp = rows.filter(r => r.hit_stop).length;
   const tot = _totals(rows);
 
-  let h = '<div class="lg-wrap">' + _totalsBlock(tot) + '<div class="lg-sum">'
+  let h = '<div class="lg-sum">'
     + '<span>سُجّلت <b>' + rows.length + '</b> فرصة</span>'
     + '<span>لمست الهدف <b class="' + (tgt ? 'up' : '') + '">' + tgt + '</b></span>'
     + '<span>كسرت الوقف <b class="' + (stp ? 'dn' : '') + '">' + stp + '</b></span>'
@@ -4416,8 +4535,12 @@ function paintOptLog() {
     + 'وهو أهمّ من النسبة نفسها: كل عقد بلغ قمّةً ولم يُغلق أعادها.<br>'
     + '• «أعلى خروج» يوم الظهور <b>عيّنة كل عشر دقائق</b>، والأيام التالية قمّتها كاملة. '
     + 'والهدف والوقف على <b>السهم</b>. والأوقات بتوقيت الرياض.'
-    + '</div></div>';
-  el.innerHTML = h;
+    + '</div>';
+  // الملخّص والإجماليات تبقى ظاهرة، والجدول الطويل يُطوى
+  el.innerHTML = '<div class="lg-wrap">' + _totalsBlock(tot)
+    + _fold('log', '<b><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> سجل العقود</b>'
+                 + '<span>' + rows.length + ' فرصة مسجّلة · افتح للتفاصيل</span>', h, false)
+    + '</div>';
 }
 
 async function loadOptions(force) {
