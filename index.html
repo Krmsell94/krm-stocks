@@ -27,7 +27,15 @@
 <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <!-- شارت حي من TradingView؛ وإن تعذّر تحميله نرجع للشموع المحفوظة -->
 <script src="https://s3.tradingview.com/tv.js"></script>
-<style>
+<style>/* ════════════════════════════════════════════════════════
+   KRM Stocks — ورقة التنسيق كاملةً، مستخرجة من الموقع الحيّ.
+   هذه وحدها ما يحتاج المصمّم تغييره. ملف الموقع فيه ١٨٢ كيلوبايت
+   من جافاسكربت مربوطة بأسماء الأصناف والمعرّفات الموجودة هنا —
+   فتغيير الأسماء يكسر التطبيق، وتغيير القيم لا يكسر شيئاً.
+   غيّر الألوان والمسافات والخطوط والحدود كما تشاء، وأعد الملف.
+   ════════════════════════════════════════════════════════ */
+
+
 /* ════════════════════════════════════════════════════════════════
    KRM Stocks — الطبقة البصرية
    ──────────────────────────────────────────────────────────────
@@ -1903,6 +1911,173 @@ button, input, select, textarea { font-family: inherit; }
   .main-content { padding: 20px 18px 36px; }
 }
 
+
+
+/* ═══════════════════════════════════════════════════════════════
+   KRM STOCKS · PREMIUM REFINEMENT · LIGHT + DARK
+   Visual-only layer. Keeps existing component names and behavior.
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  --bg: #F1F0EC;
+  --bg2: #F8F7F4;
+  --bg3: #E7E5DF;
+  --card-bg: #FCFBF8;
+  --sidebar-bg: #EAE9E3;
+  --text: #172630;
+  --text1: #172630;
+  --text2: #66747B;
+  --text3: #929B9D;
+  --ink: #172630;
+  --on-ink: #F7F5EF;
+  --border: #D8D8D1;
+  --line: #D8D8D1;
+  --hair: #E8E7E1;
+  --card-hover: #F4F3EE;
+  --green: #187653;
+  --red: #B34A43;
+  --blue: #356A82;
+  --gold: #92703A;
+  --brass: #A8874C;
+  --amber: #986A2F;
+  --violet: #8870B5;
+  --up-bg: #E4EFE8;
+  --down-bg: #F4E8E5;
+  --warn-bg: #F3EDDF;
+  --brand-bg: #E7EEF0;
+  --badge-ready: #E4EFE8;
+  --badge-ready-text: #187653;
+  --sidebar-border: #D8D8D1;
+  --tab-active-bg: #1B2C36;
+  --tab-active-text: #F7F5EF;
+  --tab-hover: #E2E1DA;
+  --market-btn-bg: #FCFBF8;
+  --market-btn-active: #1B2C36;
+  --market-btn-active-text: #F7F5EF;
+  --card-shadow: 0 1px 2px rgba(23,38,48,.035), 0 5px 16px rgba(23,38,48,.025);
+  --shadow-pop: 0 8px 24px rgba(23,38,48,.10), 0 2px 6px rgba(23,38,48,.045);
+  --shadow-deep: 0 18px 48px rgba(23,38,48,.16);
+  --r-xs: 4px;
+  --r-sm: 7px;
+  --r-md: 9px;
+  --r-lg: 12px;
+  --r-xl: 15px;
+  --focus: #A8874C;
+}
+
+[data-theme="dark"] {
+  --bg: #0A131A;
+  --bg2: #101C25;
+  --bg3: #172630;
+  --card-bg: #111E27;
+  --sidebar-bg: #0D1921;
+  --text: #E8E6DF;
+  --text1: #E8E6DF;
+  --text2: #9AA7AA;
+  --text3: #718087;
+  --ink: #E8E6DF;
+  --on-ink: #0A131A;
+  --border: #263943;
+  --line: #263943;
+  --hair: #1C2D37;
+  --card-hover: #172832;
+  --green: #5BC69A;
+  --red: #E47F75;
+  --blue: #83BBD0;
+  --gold: #D4B477;
+  --brass: #C5A66A;
+  --amber: #D8A45E;
+  --violet: #B69AE2;
+  --up-bg: #153328;
+  --down-bg: #38211F;
+  --warn-bg: #332A1B;
+  --brand-bg: #172D39;
+  --badge-ready: #153328;
+  --badge-ready-text: #5BC69A;
+  --sidebar-border: #263943;
+  --tab-active-bg: #233B49;
+  --tab-active-text: #F0EDE5;
+  --tab-hover: #172832;
+  --market-btn-bg: #172832;
+  --market-btn-active: #233B49;
+  --market-btn-active-text: #F0EDE5;
+  --card-shadow: 0 2px 8px rgba(0,0,0,.16);
+  --shadow-pop: 0 10px 28px rgba(0,0,0,.34);
+  --shadow-deep: 0 20px 54px rgba(0,0,0,.48);
+  --focus: #C5A66A;
+}
+
+html { background: var(--bg); }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-feature-settings: "ss01" on;
+  letter-spacing: 0;
+}
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+/* Clean editorial surfaces: less pill-like, less decorative. */
+.sidebar {
+  background: var(--sidebar-bg);
+  border-inline-start: 1px solid var(--border);
+}
+.sidebar-header { border-bottom: 1px solid var(--hair); }
+.sidebar-logo { letter-spacing: .045em; }
+.nav-tab {
+  border-radius: 7px;
+  transition: background .16s ease, color .16s ease;
+}
+.nav-tab.active { box-shadow: inset 2px 0 0 var(--brass); }
+.theme-toggle { border-radius: 7px; }
+.main-content { background: var(--bg); }
+.page-title { letter-spacing: -.025em; }
+.topband {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--card-shadow);
+}
+.clockbar {
+  background: var(--bg2);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+}
+.card, .stat-box, .metric-card, .panel, .chart-panel, .table-panel,
+.cards-grid > *, .content-card {
+  border-radius: var(--r-lg);
+}
+.card, .stat-box, .panel, .chart-panel, .table-panel, .content-card {
+  box-shadow: var(--card-shadow);
+  border-color: var(--border);
+}
+.stat-box { background: var(--card-bg); }
+.stat-label, .card-detail-label { letter-spacing: .01em; }
+.card-price, .stat-value, .layer-val, .conf-pct, .opt-px, .opt-sym {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+table { border-collapse: separate; border-spacing: 0; }
+th { font-weight: 600; letter-spacing: .01em; }
+td, th { border-color: var(--hair); }
+input, select, textarea {
+  border-radius: 7px;
+  border-color: var(--border);
+  background: var(--bg2);
+  color: var(--text);
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--brass) 42%, transparent);
+  outline-offset: 1px;
+}
+button.primary, .btn-primary, .market-btn.active {
+  background: var(--tab-active-bg);
+  border-color: var(--tab-active-bg);
+}
+::selection { background: color-mix(in srgb, var(--brass) 28%, transparent); }
+
+@media (max-width: 760px) {
+  .topband { border-radius: 10px; }
+  .stat-box, .card { border-radius: 10px; }
+}
 </style>
 </head>
 <body>
