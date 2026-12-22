@@ -2214,6 +2214,184 @@ input:focus, select:focus, textarea:focus { border-color: var(--brass); box-shad
   .hm-card-h b { font-size: 14px; }
 }
 
+
+
+/* ═══ تحسينات صفحة الفرص ═══ */
+
+/* بطاقة السهم الجاهز — أقل ضجيجاً، شريط مستوى واضح */
+.stock-card-v2 { padding: 18px 20px 16px; gap: 14px; }
+.stock-card-v2 .card-head-v2 {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px;
+}
+.stock-card-v2 .card-head-l { min-width: 0; }
+.stock-card-v2 .card-symbol { font-size: 20px; }
+.stock-card-v2 .card-coname { font-size: 12px; margin-top: 3px; }
+.stock-card-v2 .card-price { font-size: 28px; }
+
+/* شريط المستوى */
+.lvl { margin: 10px 0 30px; }
+.lvl-track {
+  position: relative; height: 4px; border-radius: 999px;
+  background: var(--bg3); margin: 0 10px;
+}
+.lvl-tick {
+  position: absolute; top: -3px; width: 2px; height: 10px;
+  transform: translateX(50%); border-radius: 1px;
+}
+.lvl-tick.lvl-st { background: var(--red); }
+.lvl-tick.lvl-en { background: var(--blue); height: 14px; top: -5px; width: 3px; }
+.lvl-tick.lvl-t1 { background: var(--green); }
+.lvl-tick.lvl-t2 { background: var(--violet); }
+.lvl-px {
+  position: absolute; top: -6px; width: 14px; height: 14px;
+  background: var(--ink); border: 2px solid var(--card-bg);
+  border-radius: 50%; transform: translateX(50%);
+  box-shadow: 0 1px 4px rgba(19,32,41,.3);
+}
+.lvl-labels { position: relative; height: 24px; margin-top: 6px; }
+.lvl-lab {
+  position: absolute; transform: translateX(50%); text-align: center;
+  font-size: 10px; line-height: 1.25; white-space: nowrap;
+}
+.lvl-lab i { font-style: normal; display: block; color: var(--text3); font-size: 9px; }
+.lvl-lab b {
+  display: block; font-family: var(--mono); font-weight: 600;
+  font-size: 11px; direction: ltr; unicode-bidi: isolate;
+}
+.lvl-lab-st b { color: var(--red); }
+.lvl-lab-en b { color: var(--blue); }
+.lvl-lab-t1 b { color: var(--green); }
+.lvl-lab-t2 b { color: var(--violet); }
+
+/* صف المتابعة المضغوط */
+.cards-grid:has(.watch-row) { display: block; }
+.watch-row {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(120px, 1.2fr) minmax(80px, 1.2fr);
+  gap: 14px; align-items: center;
+  padding: 11px 14px; margin-bottom: 7px;
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: var(--r-sm); cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.watch-row:hover { background: var(--card-hover); border-color: var(--text3); }
+.watch-row .watch-sym { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.watch-row .watch-sym b {
+  font-family: var(--mono); font-size: 14px; font-weight: 700;
+  letter-spacing: .03em;
+}
+.watch-row .watch-name {
+  font-size: 11px; color: var(--text3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.watch-row .watch-px {
+  font-size: 15px; font-weight: 600; direction: ltr; unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.watch-row .watch-progress { display: flex; align-items: center; gap: 8px; }
+.watch-row .watch-bar {
+  flex: 1; height: 4px; background: var(--bg3); border-radius: 999px;
+  overflow: hidden;
+}
+.watch-row .watch-fill { height: 100%; background: var(--blue); border-radius: 999px; }
+.watch-row .watch-count {
+  font-size: 11px; color: var(--text2); font-variant-numeric: tabular-nums;
+  min-width: 26px;
+}
+.watch-row .watch-missing {
+  font-size: 11.5px; color: var(--text3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.watch-row .star-btn { display: none; }
+
+@media (max-width: 700px),
+       (hover: none) and (pointer: coarse) and (max-width: 1024px) {
+  .watch-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+    column-gap: 10px;
+  }
+  .watch-row .watch-progress {
+    grid-column: 1 / -1;
+  }
+  .watch-row .watch-missing {
+    grid-column: 1 / -1;
+    padding-top: 2px;
+    border-top: 1px dashed var(--hair);
+  }
+}
+
+/* سطر السوق المختصر */
+.topband.mini {
+  margin-bottom: 14px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.topband.mini .clockbar,
+.topband.mini .mkt {
+  display: none;
+}
+.topband.mini .freshbar {
+  padding: 9px 16px;
+  background: var(--card-bg);
+  border-bottom: 0;
+  font-size: 11.5px;
+}
+.topband.mini-open .clockbar,
+.topband.mini-open .mkt {
+  display: flex;
+}
+.topband.mini-open .mkt { display: block; }
+.topband.mini .freshbar::after {
+  content: "▾"; margin-inline-start: auto;
+  color: var(--text3); font-size: 10px;
+}
+.topband.mini-open .freshbar::after { content: "▴"; }
+
+
+/* ═══ الفرص: مراجعة ثانية ═══ */
+.mini-line { display:none; }
+.topband.mini .mini-line { display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%;
+  padding:9px 14px; border:0; background:var(--card-bg); color:var(--text2); font-size:12px;
+  cursor:pointer; text-align:right; }
+.mini-line::after { content:"▾"; margin-inline-start:auto; color:var(--text3); }
+.mini-open .mini-line::after { content:"▴"; }
+.mini-s { font-weight:700; color:var(--text); display:inline-flex; align-items:center; gap:7px; }
+.mini-s::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--text3); }
+.mini-s.open::before { background:var(--green); }
+.mini-s.pre::before,.mini-s.post::before { background:var(--amber); }
+.mini-line .f { display:inline-flex; align-items:center; gap:5px; }
+.mini-line .f.old { color:var(--amber); font-weight:700; }
+.mini-line .f.stale { color:var(--red); font-weight:700; }
+.topband.mini:not(.mini-open) .freshbar { display:none; }
+.topband.mini .freshbar::after,.topband.mini-open .freshbar::after { content:none; }
+#grid-ready { grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); }
+.lvl { margin:6px 0 2px; }
+.lvl-track { margin:8px 8px 0; }
+.lvl-labels { display:grid; grid-template-columns:repeat(4,1fr); height:auto; margin-top:16px; gap:4px; }
+.lvl-lab { position:static; transform:none; }
+.lvl-lab i { font-size:12px; color:var(--text2); }
+.lvl-lab b { font-size:14px; }
+.stock-card-v2 .conf-pct { font-size:14px; }
+#page-foras .section-count,#page-foras .section-hint { font-size:12px; }
+.watch-row { grid-template-columns:minmax(0,1.3fr) 90px minmax(110px,1fr) minmax(0,1.4fr) 32px; }
+.watch-row .watch-name,.watch-row .watch-count { font-size:12px; }
+.watch-row .watch-missing { font-size:14px; color:var(--text2); }
+.watch-row .star-btn { display:grid; place-items:center; width:32px; height:32px; margin:0; padding:0;
+  font-size:0; border:0; background:none; }
+.watch-row .star-btn svg { display:none; }
+.watch-row .star-btn::before { content:"☆"; font-size:20px; line-height:1; color:var(--text3); }
+.watch-row .star-btn.on::before { content:"★"; color:var(--brass); }
+.card-miss { margin-top:10px; font-size:13px; line-height:1.7; color:var(--text2); }
+.detail-note { margin:-8px 0 18px; font-size:14px; color:var(--text2); line-height:1.7; }
+@media (max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1024px) {
+  .watch-row { grid-template-columns:auto auto minmax(0,1fr) 32px; gap:10px; padding:8px 12px; }
+  .watch-row .watch-name,.watch-row .watch-bar { display:none; }
+  .watch-row .watch-progress,.watch-row .watch-missing { grid-column:auto; padding:0; border:0; }
+  .watch-row { grid-template-columns:52px 72px 28px minmax(0,1fr) 28px; }
+  .watch-row .watch-missing { font-size:13px; }
+}
 </style>
 </head>
 <body>
@@ -2379,6 +2557,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
 
     <!-- ══ شريط السوق ══ -->
     <div class="topband" id="topband">
+      <button type="button" class="mini-line" id="miniLine" aria-expanded="false" aria-controls="topband"></button>
       <div class="clockbar">
         <div class="clk"><span class="city">الرياض</span><b id="ckR" dir="ltr">--:--:--</b><span class="dt" id="ckRd"></span></div>
         <div class="sess" id="sess"><b id="sessT">—</b><span id="sessC"></span></div>
@@ -3749,75 +3928,92 @@ function renderFullChart(container, candles) {
 // (المتصفح يُحجب عن Yahoo، فكان الحقل يبقى "—" دائماً)
  
 // ── Build FORAS card (tall rectangle with key levels) ──
+
+function buildForasRow(symbol, data, market) {
+  const el = document.createElement('div');
+  el.className = 'watch-row';
+  const cur = market === 'sa' ? 'ر.س ' : '$';
+  const miss = Array.isArray(data.foras_missing) ? data.foras_missing : [];
+  const done = Math.max(0, FORAS_TOTAL - (miss.length || 1));
+  const firstMiss = miss[0] || '—';
+  el.innerHTML = `
+    <div class="watch-sym">
+      <b>${symbol}</b>
+      <span class="watch-name">${stockLabel(symbol, market)}</span>
+    </div>
+    <div class="watch-px">${cur}${data.close ? data.close.toFixed(2) : '—'}</div>
+    <div class="watch-progress">
+      <div class="watch-bar">
+        <div class="watch-fill" style="width:${done/FORAS_TOTAL*100}%"></div>
+      </div>
+      <span class="watch-count">${done}/${FORAS_TOTAL}</span>
+    </div>
+    <div class="watch-missing">${firstMiss}</div>
+  `;
+  el.onclick = () => openDetail(symbol, data, market, 'foras');
+  attachStarButton(el, symbol, data, market, 'foras');
+  return el;
+}
+
 function buildForasCard(symbol, data, market, autoRegister = true) {
   const div = document.createElement('div');
-  div.className = 'stock-card';
+  div.className = 'stock-card stock-card-v2';
   const conf = data.confidence || 0;
   const confCol = confColor(conf);
-  // الشارة تتبع نفس شروط قسم "جاهز للدخول" بالضبط
-  const reason  = notReadyReason(data);
+  const reason = notReadyReason(data);
   const isReady = reason === null;
-  const badgeTxt = isReady ? '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> جاهز' : `<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> ${reason}`;
-  // كم شرطاً بقي؟ الفارز يرسل قائمة الناقص، وأكثر ما رُصد ستة.
-  // البطاقات كانت متشابهة فلا يُعرف الذي ينقصه ارتداد واحد من
-  // الذي ينقصه كل شيء.
   const missArr = Array.isArray(data.foras_missing) ? data.foras_missing : [];
-  const missN   = isReady ? 0 : (missArr.length || 1);
-  const doneN   = Math.max(0, FORAS_TOTAL - missN);
-  const proxBar = Array.from({ length: FORAS_TOTAL }, (_, i) =>
-    `<span class="prox-seg ${i < doneN ? (isReady ? 'full' : 'on') : ''}"></span>`).join('');
   const cur = market === 'sa' ? 'ر.س ' : '$';
- 
+
+  // شريط المستوى: النطاق وقف ← هدف ٢
+  const px = Number(data.close) || 0;
+  const st = Number(data.stop_loss) || 0;
+  const en = Number(data.entry) || 0;
+  const t1 = Number(data.target1) || 0;
+  const t2 = Number(data.target2) || 0;
+  const have = px && st && en && t1 && t2;
+  const lo = have ? Math.min(st, en, t1, t2, px) : 0;
+  const hi = have ? Math.max(st, en, t1, t2, px) : 1;
+  const pct = v => (hi === lo) ? 50 : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+
+  let levelBar = '';
+  if (have) {
+    const mPx = pct(px), mSt = pct(st), mEn = pct(en), mT1 = pct(t1), mT2 = pct(t2);
+    levelBar = `
+      <div class="lvl">
+        <div class="lvl-track">
+          <div class="lvl-tick lvl-st" style="inset-inline-start:${mSt}%"></div>
+          <div class="lvl-tick lvl-en" style="inset-inline-start:${mEn}%"></div>
+          <div class="lvl-tick lvl-t1" style="inset-inline-start:${mT1}%"></div>
+          <div class="lvl-tick lvl-t2" style="inset-inline-start:${mT2}%"></div>
+          <div class="lvl-px" style="inset-inline-start:${mPx}%"></div>
+        </div>
+        <div class="lvl-labels">
+          <span class="lvl-lab lvl-lab-st"><i>وقف</i><b>${cur}${st.toFixed(2)}</b></span>
+          <span class="lvl-lab lvl-lab-en"><i>دخول</i><b>${cur}${en.toFixed(2)}</b></span>
+          <span class="lvl-lab lvl-lab-t1"><i>هدف 1</i><b>${cur}${t1.toFixed(2)}</b></span>
+          <span class="lvl-lab lvl-lab-t2"><i>هدف 2</i><b>${cur}${t2.toFixed(2)}</b></span>
+        </div>
+      </div>`;
+  }
+
   div.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div>
+    <div class="card-head-v2">
+      <div class="card-head-l">
         <div class="card-symbol">${symbol}</div>
         <div class="card-coname">${stockLabel(symbol, market)}</div>
       </div>
-      <span class="${isReady ? 'badge-ready' : 'badge-wait'}">${badgeTxt}</span>
+      <div class="card-price">${cur}${data.close ? data.close.toFixed(2) : '—'}</div>
     </div>
-    <div class="card-price">${cur}${data.close ? data.close.toFixed(2) : '—'}</div>
-    <div class="prox-row">
-      <div class="prox-bar">${proxBar}</div>
-      <span class="prox-txt">${isReady ? 'اكتملت الشروط' : `اكتمل ${doneN} من ${FORAS_TOTAL}`}</span>
-    </div>
-    <hr class="card-divider">
-    <div class="ark-conditions">
-      <div class="card-detail-row">
-        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> دخول</span>
-        <span class="card-detail-val" style="color:var(--blue)">${data.entry ? cur+data.entry : '—'}</span>
-      </div>
-      <div class="card-detail-row">
-        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> وقف</span>
-        <span class="card-detail-val" style="color:var(--red)">${data.stop_loss ? cur+data.stop_loss : '—'}</span>
-      </div>
-      <div class="card-detail-row">
-        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg> هدف 1</span>
-        <span class="card-detail-val" style="color:var(--green)">${data.target1 ? cur+data.target1 : '—'}</span>
-      </div>
-      <div class="card-detail-row">
-        <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg> هدف 2</span>
-        <span class="card-detail-val" style="color:#a855f7">${data.target2 ? cur+data.target2 : '—'}</span>
-      </div>
-    </div>
-    <hr class="card-divider">
+    ${levelBar}
     <div class="conf-row">
       <div class="conf-bar"><div class="conf-fill" style="width:${conf}%;background:${confCol}"></div></div>
       <span class="conf-pct" style="color:${confCol}">${conf}%</span>
     </div>
-    <div class="card-detail-row">
-      <span class="card-detail-label"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg> أسهم حرة</span>
-      <span class="card-detail-val" style="color:${data.float_shares ? 'var(--text)' : 'var(--text2)'}">${data.float_shares || '—'}</span>
-    </div>
-    <div class="card-note">${
-      (!isReady && Array.isArray(data.foras_missing) && data.foras_missing.length)
-        ? 'ناقص: ' + data.foras_missing.join('، ')
-        : (data.note || '')
-    }</div>
+    ${isReady ? '' : `<div class="card-miss">اكتمل ${Math.max(0, FORAS_TOTAL - (missArr.length || 1))} من ${FORAS_TOTAL} · ناقص: ${missArr.length ? missArr.join('، ') : reason}</div>`}
   `;
   div.onclick = () => openDetail(symbol, data, market, 'foras');
   attachStarButton(div, symbol, data, market, 'foras');
-  // لا تُسجَّل صفقة ورقية إلا لأسهم "جاهز للدخول"
   if (autoRegister) autoRegisterPaperTrade(symbol, data);
   return div;
 }
@@ -4537,6 +4733,43 @@ const OPT_SORTS = {
 let _optSort = 'best';
 try { _optSort = localStorage.getItem('krm_opt_sort') || 'best'; } catch (e) {}
 if (!OPT_SORTS[_optSort]) _optSort = 'best';
+
+
+/* سطر السوق المختصر: يظهر في كل الصفحات غير الرئيسية.
+   نراقب تغيّر الصفحة النشطة بـMutationObserver بدل التلاعب
+   بـswitchTab — ذلك يتسبّب في استدعاء مزدوج لـloadForas. */
+function _updateTopbandMode() {
+  const tb = document.getElementById('topband');
+  if (!tb) return;
+  const home = document.getElementById('page-home');
+  const onHome = home && home.classList.contains('active');
+  tb.classList.toggle('mini', !onHome);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  _updateTopbandMode();
+  const pages = document.querySelectorAll('.page');
+  const obs = new MutationObserver(_updateTopbandMode);
+  pages.forEach(p => obs.observe(p, { attributes: true, attributeFilter: ['class'] }));
+});
+
+/* السطر المختصر يقرأ من الشريط الكامل نفسه، فلا يختلفان */
+function _paintMini() {
+  const el = document.getElementById('miniLine');
+  if (!el) return;
+  const mood = document.querySelector('#mktV .tag');
+  const age  = document.querySelector('#freshbar .f');
+  const olds = [...document.querySelectorAll('#freshbar .f.old, #freshbar .f.stale')].filter(x => x !== age);
+  const html = '<span class="mini-s ' + document.getElementById('sess').className.replace('sess', '').trim() + '">'
+    + _esc(document.getElementById('sessT').textContent) + '</span>'
+    + (mood ? mood.outerHTML : '') + (age ? age.outerHTML : '') + olds.map(x => x.outerHTML).join('');
+  if (el._h !== html) { el._h = html; el.innerHTML = html; }
+}
+document.addEventListener('DOMContentLoaded', _paintMini);
+setInterval(_paintMini, 1000);
+document.getElementById('miniLine').onclick = function () {
+  const on = document.getElementById('topband').classList.toggle('mini-open');
+  this.setAttribute('aria-expanded', on);
+};
 
 window.setOptSort = function (k) {
   if (!OPT_SORTS[k]) return;
@@ -5332,7 +5565,7 @@ async function loadForas() {
         gReady.appendChild(buildForasCard(r.sym, r.data, _currentMarket, true));
         nReady++;
       } else {
-        gWatch.appendChild(buildForasCard(r.sym, r.data, _currentMarket, false));
+        gWatch.appendChild(buildForasRow(r.sym, r.data, _currentMarket));
         nWatch++;
       }
     });
@@ -6302,6 +6535,12 @@ function openDetail(symbol, data, market, source = 'foras') {
     document.getElementById('detailLevels').innerHTML = '<div class="tl-title" style="color:var(--text2)">مستويات التداول ستُضاف بعد التحديث</div>';
   }
  
+  if (_detailSource === 'foras' && data.note) {
+    const n = document.createElement('div');
+    n.className = 'detail-note'; n.textContent = data.note;
+    document.getElementById('detailLevels').appendChild(n);
+  }
+
   // طبقات التفاصيل: الارتكاز يعرض شروط فيصل، والفرص يعرض وايكوف/إليوت/كلاسيكي.
   // التفرّع على مصدر السهم لا على وجود الحقول، لأن السكربت صار يكتب rsi
   // لكل الأسهم، فالتفرّع بوجوده كان يقلب صفحة الفرص إلى عرض الارتكاز.
