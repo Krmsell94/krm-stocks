@@ -464,6 +464,8 @@ import math as _math
 RATIO_MIN  = 1.00      # تحتها الثمن ضدّك
 MAX_PICKS  = 8
 TARGET_PCT = 3.0       # الهدف المقيس: يُؤخذ عند اللمس
+MAX_STRIKE_DIST = 0.03  # أبعد سترايك مقبول عن السعر: ±3%
+MAX_COST   = 1500      # دولار للعقد الواحد: فوقه يُعلَّم ولا يُحذف
 
 
 def _norm_cdf(x):
@@ -611,7 +613,8 @@ def pick_today(recs, chains):
         # نرشّح السلسلة أولاً ثم نأخذ الأقرب ممّا له سوق من جهتيه،
         # فلا نخسر السهم كلّه لأن أقرب سترايك وحده كان نائماً.
         live = [x for x in same
-                if x.get("sp") is not None and x["sp"] <= 10]
+                if x.get("sp") is not None and x["sp"] <= 10
+                and abs(float(x["k"]) - spot) / spot <= MAX_STRIKE_DIST]
         if not live:
             continue
         pick = min(live, key=lambda x: abs(x["k"] - spot))
@@ -631,6 +634,14 @@ def pick_today(recs, chains):
         at_stop = bs_price(stop, k, max(dte - 1, 1) / 365, iv, side == "c")
         loss = round((1 - at_stop / prem) * 100, 0) if prem > 0 else None
         be   = k + prem if side == "c" else k - prem
+        # نسبة العقد نفسه: تذبذبه قد يكون أغلى من تذبذب عقد السعر
+        cratio = None
+        if pick.get("iv") and r.get("sd3"):
+            cratio = round(r["sd3"] / (pick["iv"] * math.sqrt(3 / 252)), 2)
+        # وقفٌ في الجهة الخطأ من السعر مكسورٌ قبل الدخول
+        stop_ok = stop < spot if side == "c" else stop > spot
+        # الكلفة بالعرض لأنه ما يُدفع فعلاً، لا بالمنتصف
+        paid = float(pick["a"] if pick.get("a") is not None else prem) * 100
         cand.append({
             "sym": sym, "side": side, "setup": name, "why": why,
             "spot": round(spot, 2), "ratio": round(ratio, 2),
@@ -648,7 +659,10 @@ def pick_today(recs, chains):
             "stop_pct": round((stop - spot) / spot * 100, 1),
             "prem_loss": loss, "be": round(be, 2),
             "need": round((be - spot) / spot * 100, 2),
-            "eligible": ratio >= RATIO_MIN,
+            "ratio_contract": cratio,
+            "over_cost": bool(paid > MAX_COST),
+            "eligible": bool(ratio >= RATIO_MIN and stop_ok
+                             and (cratio is None or cratio >= RATIO_MIN)),
         })
 
     # المؤهّل أولاً، ثم الأعلى نسبةً
@@ -910,6 +924,7 @@ def track(picks, recs, chains):
         # لعُدّ كل بوت لامساً لوقفه ساعةَ صدق ظنّه.
         up, dn = r["peak_spot"], r["dip_spot"]
         tg, st = r.get("target"), r.get("stop")
+        had_t, had_s = bool(r.get("hit_target")), bool(r.get("hit_stop"))
         if r["side"] == "c":
             if tg and up >= float(tg):
                 r["hit_target"] = True
@@ -920,6 +935,22 @@ def track(picks, recs, chains):
                 r["hit_target"] = True
             if st and up >= float(st):
                 r["hit_stop"] = True
+
+        # وقت أول لمسٍ رصدناه، ومن سبق. ما لُمس قبل هذا الحقل يبقى
+        # بلا وقت: لا نخترع له طابعاً.
+        new_t = bool(r.get("hit_target")) and not had_t
+        new_s = bool(r.get("hit_stop")) and not had_s
+        if new_t:
+            r["target_at"] = stamp
+        if new_s:
+            r["stop_at"] = stamp
+        if (new_t or new_s) and not r.get("first_hit"):
+            if new_t and new_s:
+                r["first_hit"] = "same"
+            elif new_t:
+                r["first_hit"] = "stop" if had_s else "target"
+            else:
+                r["first_hit"] = "target" if had_t else "stop"
 
         # الربح يُقاس كما يقع: دخلتَ بالعرض، فتخرج بالطلب. والمنتصف
         # يبقى للعرض فقط، وآخر تنفيذ بجانبه ليُحكم على صدقه بعمره.

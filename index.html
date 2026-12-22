@@ -2392,6 +2392,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--brass); box-shad
   .watch-row { grid-template-columns:52px 72px 28px minmax(0,1fr) 28px; }
   .watch-row .watch-missing { font-size:13px; }
 }
+
+.proof { font-size:13px; line-height:1.8; color:var(--text2); margin:0 0 16px; padding:0 4px; }
+.opt-verdict { font-size:14px; line-height:1.8; margin:10px 0 14px; padding:12px 14px; border-radius:10px; background:var(--bg3); color:var(--text); }
+.proof b { color:var(--text); }
+.lvl-labels.lvl-3 { grid-template-columns:repeat(3,1fr); }
+.lvl-rule { margin-top:8px; font-size:12px; color:var(--text2); }
 </style>
 </head>
 <body>
@@ -2594,6 +2600,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
       </div>
       <div id="today-wrap"></div>
       <div id="foras-lead"></div>
+      <div id="foras-proof" class="proof"></div>
       <div id="foras-wrap">
         <div class="section-head section-ready">
           <svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> جاهز للدخول
@@ -2982,7 +2989,7 @@ const READY_CONF = 60;
 // وايكوف/إليوت، عدم تعميق القاع، الارتداد، بقاؤه صغيراً (≤8%)،
 // شمعة خضراء، وفوليوم. وكان الرقم هنا 6 بينما الشروط سبعة —
 // فكانت الصفحة تقول «اكتمل 4 من 6» لسهمٍ ينقصه ثلاثة لا اثنان.
-const FORAS_TOTAL = 8;
+const FORAS_TOTAL = 9;
  
 // سبب عدم الجاهزية — يرجع null إذا السهم مستوفٍ لكل شروط الدخول
 function notReadyReason(data) {
@@ -3955,6 +3962,13 @@ function buildForasRow(symbol, data, market) {
   return el;
 }
 
+const TRAIL_HOLD = 40;
+/* وقف متحرّك صالح، أو null فيُعرض السهم بأهدافه القديمة */
+function _trail(d) {
+  const v = Number(d && d.trail_stop);
+  return d && d.exit_rule === 'trail' && v > 0 ? v : null;
+}
+
 function buildForasCard(symbol, data, market, autoRegister = true) {
   const div = document.createElement('div');
   div.className = 'stock-card stock-card-v2';
@@ -3977,7 +3991,25 @@ function buildForasCard(symbol, data, market, autoRegister = true) {
   const pct = v => (hi === lo) ? 50 : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
 
   let levelBar = '';
-  if (have) {
+  const tr = _trail(data);
+  if (tr) {
+    // الأمريكي: وقف متحرّك بلا هدف ثابت (قياس ٢٣ ديسمبر في الفارز)
+    const e0 = en || px, span = Math.max(e0 - tr, 1e-6), p2 = Math.max(0, Math.min(100, (px - tr) / (span * 2) * 100));
+    levelBar = `
+      <div class="lvl">
+        <div class="lvl-track">
+          <div class="lvl-tick lvl-st" style="inset-inline-start:0%"></div>
+          <div class="lvl-tick lvl-en" style="inset-inline-start:50%"></div>
+          <div class="lvl-px" style="inset-inline-start:${p2}%"></div>
+        </div>
+        <div class="lvl-labels lvl-3">
+          <span class="lvl-lab lvl-lab-st"><i>وقف متحرّك</i><b>${cur}${tr.toFixed(2)}</b></span>
+          <span class="lvl-lab lvl-lab-en"><i>دخول</i><b>${cur}${e0.toFixed(2)}</b></span>
+          <span class="lvl-lab"><i>الهدف</i><b>مفتوح</b></span>
+        </div>
+        <div class="lvl-rule">يرتفع الوقف مع كل إغلاق أعلى · أقصى مدة ${TRAIL_HOLD} جلسة</div>
+      </div>`;
+  } else if (have) {
     const mPx = pct(px), mSt = pct(st), mEn = pct(en), mT1 = pct(t1), mT2 = pct(t2);
     levelBar = `
       <div class="lvl">
@@ -4723,10 +4755,9 @@ document.addEventListener('toggle', e => {
   }
 }, true);
 
+const OPT_STUDY = { n: 276 };       // قياس ٢٣ ديسمبر، فرع research
 const OPT_SORTS = {
-  best:  ['الأفضل', (a, b) =>
-            (a.eligible === b.eligible ? 0 : a.eligible ? -1 : 1)
-            || (b.ratio || 0) - (a.ratio || 0)],
+  best:  ['ترتيب المحرّك', (a, b) => (a.rank || 99) - (b.rank || 99)],
   cheap: ['الأرخص', (a, b) => (a.cost ?? 1e12) - (b.cost ?? 1e12)],
   soon:  ['الأقرب انتهاءً', (a, b) => (a.dte ?? 999) - (b.dte ?? 999)],
 };
@@ -4787,8 +4818,10 @@ function paintTodayOptions() {
                   .slice().sort(OPT_SORTS[_optSort][1]);
 
   let html = '<div class="td-h"><b><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg> عقود اليوم</b>'
-    + '<span>' + (d.eligible != null ? ('مؤهّل بالكلفة: ' + d.eligible + ' من ' + (d.scanned || '—')) : '')
+    + '<span>' + ('تجربة على الورق')
     + (d.updated ? ' · ' + _ksaFull(d.updated) : '') + '</span></div>';
+
+  html += '<div class="opt-verdict"><b>هذه العقود للمتابعة لا للشراء.</b> اختبرنا ' + OPT_STUDY.n + ' طريقة بأسعار عقود فعلية من 2024 إلى 2026 على أسهم هذه القائمة: شراء، وفروقات، وبيع فروقات، بثلاث مدد. لم تنجح أي طريقة. وشرط «مؤهّل» لم يفرّق بين الرابح والخاسر، فأُزيل.</div>';
 
   html += '<div class="cap-row"><label for="capIn">رأس المال للعقود</label>'
        +  '<span class="cap-in">$<input id="capIn" type="text" inputmode="numeric" '
@@ -4817,7 +4850,7 @@ function paintTodayOptions() {
   html += '<div class="td-list">' + picks.map(p => {
     const up = p.side === 'c';
     const lg = _logRow(p.sym, p.side);
-    return '<div class="td-card' + (p.eligible ? '' : ' warn') + '">'
+    return '<div class="td-card">'
       + '<div class="td-top"><span class="td-sym">'
       +   (p.rank ? '<span class="td-rank" title="ترتيب المحرّك بالنسبة">#' + p.rank + '</span> ' : '')
       +   p.sym + '  <span style="font-size:13px;font-weight:600;color:var(--text2)">$' + Number(p.spot).toFixed(2) + '</span></span>'
@@ -4825,9 +4858,8 @@ function paintTodayOptions() {
       + '<div class="td-body">'
       +   _sinceLine(lg)
       +   '<div class="td-why"><b>السبب:</b> ' + p.why + '</div>'
-      +   (p.eligible
-            ? '<div class="td-why" style="color:var(--green)"><svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg> الكلفة في صالحك: السهم يتحرّك أكثر مما يُسعّر (نسبة ' + p.ratio + ').</div>'
-            : '<div class="td-flag"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> الثمن ضدّك اليوم (نسبة ' + p.ratio + ') — يحتاج سبباً أقوى.</div>')
+      +   '<div class="td-why">نسبة الحركة إلى السعر: ' + p.ratio + ' <span style="color:var(--text2)">(معلومة فقط)</span></div>'
+      +   (p.over_cost ? '<div class="td-flag"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg> كلفة العقد الواحد أعلى من $1,500.</div>' : '')
       +   _conBlock(p, up)
       +   '<div class="td-plan">'
       +     '<span><i>تشتري بـ (العرض)</i><b>$'
@@ -4844,17 +4876,13 @@ function paintTodayOptions() {
       +   '</div>'
       +   _priceAge(d.updated, p)
       +   '<div class="td-rule">'
-      +     '<b>الخروج — مقيس على ٤٠٧٧ ملاحظة:</b><br>'
-      +     '• بِع عند <b>لمس</b> الهدف، لا عند الإغلاق — اللمس يحدث ضعف ما يحدث الإغلاق فوقه.<br>'
-      +     '• إن كان <b>الخميس سالباً فاخرج الخميس</b> — واحد من خمسة فقط يعود يوم الجمعة، والعقد يصفّر.'
+      +     '<b>ما قاله الاختبار:</b> شراء عقد أسبوعي قرب السعر خسر في المتوسط، وجني الربح عند 50% لم يُصلحه.'
       +   '</div>'
       + '</div></div>';
   }).join('') + '</div>';
 
   html += '<div class="opt-foot" style="margin-top:0">'
-    + '<b>ثقة كل طبقة مختلفة، وهذا مقصود:</b> الكلفة وقواعد الخروج مقيستان بأرقام. '
-    + 'أما <b>السبب الفني فلم يُثبت بعد</b> — هو نقطة بداية لفحصك على الشارت، لا إشارة. '
-    + 'والقرار قرارك.'
+    + 'السبب الفني اختُبر على عشر سنوات ولم يتنبأ باتجاه السهم. نواصل تسجيل العقود لنعرف إن تغيّر ذلك. والقرار قرارك.'
     + '</div>';
 
   html += _droppedLine(picks);
@@ -5349,6 +5377,15 @@ function paintOptions() {
   wrap.innerHTML = html;
 }
 
+/* ما أثبته الاختبار، مكتوباً حيث يُتّخذ القرار */
+function paintProof() {
+  const el = document.getElementById('foras-proof');
+  if (!el) return;
+  el.innerHTML = _currentMarket === 'sa'
+    ? '<b>السعودي: متابعة فقط.</b> اختبار خمس سنوات أظهر خسارة نحو 1.9% للصفقة منذ 2025، فأُوقف «الجاهز» حتى نجد قاعدة تنجح.'
+    : '<b>الأمريكي: تجريبي.</b> الخروج صار بوقف متحرّك بلا هدف ثابت. في اختبار خمس سنوات كان المتوسط <bdi dir="ltr">+7%</bdi> للصفقة بعد التكلفة في الفترة الأخيرة، لكن نصف الصفقات خسر، والاختبار لا يشمل الأسهم التي شُطبت، فالواقع أقل.';
+}
+
 function paintForasLead(rows, nReady) {
   const el = document.getElementById('foras-lead');
   if (!el) return;
@@ -5571,6 +5608,7 @@ async function loadForas() {
     });
  
     paintForasLead(rows, nReady);
+    paintProof();
     buildToday(rows, nReady);
     notifyNewReady(rows.filter(r => r.ready).map(r => r.sym));
  
@@ -5662,32 +5700,40 @@ function autoRegisterPaperTrade(sym, data) {
   if (!data.stop_loss || !data.target1) return;   // بلا وقف وهدف لا يمكن إغلاقها آلياً
  
   const trades = JSON.parse(localStorage.getItem('paperTrades') || '{}');
-  if (trades[sym]) return;
+  // المفتوحة وحدها تمنع التكرار. كان وجود الرمز يمنعه إلى الأبد.
+  if (trades[sym] && trades[sym].status === 'open') return;
+  const mk = _currentMarket || 'us', day = String(data.date || new Date().toISOString()).slice(0, 10);
+  const id = `${mk}_${sym}_${day}`, trail = _trail(data);
+  if (trades[sym] && trades[sym].id === id) return;
   const rec = {
-    id: sym + '_' + Date.now(),
-    sym, symbol: sym,
-    market: _currentMarket || 'us',
+    id, sym, symbol: sym, market: mk,
     entry: data.entry || data.close,
-    stop_loss: data.stop_loss,
+    stop_loss: trail || data.stop_loss,
     target1: data.target1,
     target2: data.target2,
+    exit_rule: trail ? 'trail' : 'fixed',
+    atr: trail ? data.atr : null,
     strategy: data.strategy_type || 'auto',
     confidence: data.confidence,
     registeredAt: new Date().toISOString(),
     status: 'open',
     source: 'auto'
   };
-  trades[sym] = rec;
-  localStorage.setItem('paperTrades', JSON.stringify(trades));
- 
-  // تُكتب في Firestore ليراها السكربت ويغلقها عند الهدف أو الوقف
+  // رقمٌ لكل صفقة، وفحصٌ في القاعدة أولاً: كان جهاز آخر يكتب فوق
+  // صفقة مغلقة للسهم نفسه فيمحو نتيجتها.
   (async () => {
     try {
       await waitForDB();
-      const { doc, setDoc } = window._firestoreOps;
-      const id = `${rec.market}_${sym}`;
-      await setDoc(doc(window._db, 'paper_trades', id), rec, { merge: true });
-    } catch (e) { /* يبقى السجل المحلي على أي حال */ }
+      const { doc, setDoc, getDocs, collection } = window._firestoreOps;
+      if (!window._paperOpen) window._paperOpen = getDocs(collection(window._db, 'paper_trades'))
+        .then(q => { const m = {}; q.forEach(d => { const t = d.data(); if (t.status === 'open') m[`${t.market || 'us'}_${t.symbol || t.sym}`] = 1; m['id:' + d.id] = 1; }); return m; });
+      const has = await window._paperOpen;
+      if (has[`${mk}_${sym}`] === 1 || has['id:' + id]) return;
+      has['id:' + id] = has[`${mk}_${sym}`] = 1;
+      await setDoc(doc(window._db, 'paper_trades', id), rec);
+      trades[sym] = rec;
+      localStorage.setItem('paperTrades', JSON.stringify({ ...JSON.parse(localStorage.getItem('paperTrades') || '{}'), [sym]: rec }));
+    } catch (e) { window._paperOpen = null; }
   })();
 }
  
@@ -5810,14 +5856,14 @@ async function loadPerformance() {
     const localTrades = JSON.parse(localStorage.getItem('paperTrades') || '{}');
     const byKey = {};
     Object.values(localTrades).forEach(t => {
-      byKey[`${t.market || 'us'}_${t.sym || t.symbol}`] = t;
+      byKey[/^(us|sa)_/.test(t.id || '') ? t.id : `${t.market || 'us'}_${t.sym || t.symbol}`] = t;
     });
     try {
       const ps = await getDocs(collection(window._db, 'paper_trades'));
       ps.forEach(d => { byKey[d.id] = { ...(byKey[d.id] || {}), ...d.data(), id: d.id }; });
       // أعِد المُغلقة إلى السجل المحلي حتى يتسق العرض دون اتصال
       const back = {};
-      Object.values(byKey).forEach(t => { back[t.sym || t.symbol] = t; });
+      Object.values(byKey).forEach(t => { const k = t.sym || t.symbol; if (!back[k] || back[k].status !== 'open') back[k] = t; });
       localStorage.setItem('paperTrades', JSON.stringify(back));
     } catch (e) { /* نكمل بالسجل المحلي */ }
  
@@ -5853,13 +5899,14 @@ function renderPerfTable(trades, tbody) {
       <td><strong>${t.sym || t.symbol}</strong></td>
       <td>${t.entry ? '$'+Number(t.entry).toFixed(2) : '—'}</td>
       <td style="font-size:11px">${t.registeredAt ? t.registeredAt.split('T')[0] : '—'}</td>
-      <td>${t.target1 ? '$'+Number(t.target1).toFixed(2) : '—'}</td>
-      <td>${t.target2 ? '$'+Number(t.target2).toFixed(2) : '—'}</td>
+      <td>${t.exit_rule === 'trail' ? 'مفتوح' : t.target1 ? '$'+Number(t.target1).toFixed(2) : '—'}</td>
+      <td>${t.exit_rule === 'trail' ? 'مفتوح' : t.target2 ? '$'+Number(t.target2).toFixed(2) : '—'}</td>
       <td>${t.stop_loss ? '$'+Number(t.stop_loss).toFixed(2) : '—'}</td>
       <td>${statusLabel}</td>
       <td class="${pnlClass}">${pnl !== null ? pnl+'%' : '—'}</td>
       <td style="font-size:11px;color:var(--text2)">${
-        t.status === 'open' ? 'بانتظار الهدف أو الوقف'
+        t.status === 'open' ? (t.exit_rule === 'trail' ? 'وقف متحرّك' : 'بانتظار الهدف أو الوقف')
+        : t.outcome === 'trail' ? 'خرج بالوقف المتحرّك'
         : (t.outcome === 'target' ? '<svg class="ic" aria-hidden="true"><use href="#i-target"/></svg> هدف'
            : t.outcome === 'stop' ? '<svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg> وقف'
            : t.outcome === 'expired' ? '<svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> انتهت المدة' : 'مغلقة')
@@ -5910,10 +5957,9 @@ function renderPerfSummary(trades) {
 }
  
 // ── مقارنة الأداء الحيّ بالباكتست ──
-// أرقام الباكتست: 169 صفقة على ثلاث سنوات — 60.4% نجاح، +2.60%
-// متوسطاً، معامل ربح 1.65. وهي سقف متفائل لا أرضية: فلتر التراجع
-// الساعي كان معطّلاً فيه، والأسهم المشطوبة غائبة عنه.
-const BENCH = { rate: 60.4, avg: 2.60, pf: 1.65, n: 169 };
+// قياس ٢٣ ديسمبر: الوقف المتحرّك على الأسهم الأمريكية الجاهزة، فترة
+// الفحص 2025–2026 وحدها، بعد تكلفة 1.5%. سقف متفائل: المشطوبة غائبة.
+const BENCH = { rate: 46.4, avg: 7.02, pf: 2.06, n: 97 };
 const BENCH_MIN_N = 30;
  
 // العربية تميّز المفرد والمثنى وجمع القلّة، و«5 صفقة مغلقة» ركيك
@@ -5927,11 +5973,16 @@ function arTrades(n) {
 function renderBench(closed, pnl, rate, avg) {
   const el = document.getElementById('perf-bench');
   if (!el) return;
+  // الاختبار للأمريكي بالوقف المتحرّك وحده، فلا يُقارن به غيره
+  if (_currentMarket === 'sa') { el.innerHTML = ''; return; }
+  closed = closed.filter(t => t.exit_rule === 'trail');
   const n = closed.length;
  
   const ps = closed.map(pnl).filter(x => x != null);
   const sumW = ps.filter(x => x > 0).reduce((a, b) => a + b, 0);
   const sumL = Math.abs(ps.filter(x => x <= 0).reduce((a, b) => a + b, 0));
+  rate = ps.length ? ps.filter(x => x > 0).length / ps.length * 100 : null;
+  avg  = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
   const pf = sumL > 0 ? (sumW / sumL) : (sumW > 0 ? null : null);
  
   const cmp = (live, bench, digits, suffix) => {
@@ -5952,13 +6003,13 @@ function renderBench(closed, pnl, rate, avg) {
   } else {
     note = `عينتك ${arTrades(n)} — صارت ذات دلالة.`;
   }
-  note += ' وأرقام الباكتست سقف متفائل: فلتر التراجع الساعي كان معطّلاً فيه، والأسهم المشطوبة غائبة عنه.';
+  note += ' تُحسب هنا الصفقات بالوقف المتحرّك وحدها. وأرقام الاختبار متفائلة: الأسهم المشطوبة غائبة عنها، وأغلب ربحها من صفقات قليلة.';
  
   el.innerHTML = `
     <div class="bench">
-      <div class="bench-h">مقارنة بالباكتست (${BENCH.n} صفقة على 3 سنوات)</div>
+      <div class="bench-h">مقارنة بالاختبار (${BENCH.n} صفقة، 2025–2026)</div>
       <table>
-        <tr><th>المقياس</th><th>الباكتست</th><th>أداؤك الحيّ</th></tr>
+        <tr><th>المقياس</th><th>الاختبار</th><th>أداؤك الحيّ</th></tr>
         ${row('نسبة النجاح', BENCH.rate + '%', cmp(rate == null ? null : rate, BENCH.rate, 0, '%'))}
         ${row('متوسط الصفقة', '+' + BENCH.avg.toFixed(2) + '%', cmp(avg, BENCH.avg, 2, '%'))}
         ${row('معامل الربح', BENCH.pf.toFixed(2), cmp(pf, BENCH.pf, 2, ''))}
@@ -6118,8 +6169,8 @@ window.symPick = async function(sym, market, prefix) {
     if (el && !el.value && v != null && v !== '') el.value = v;
   };
   fill('pf-entry', d.close != null ? Number(d.close).toFixed(2) : d.entry);
-  fill('pf-t1', d.target1);
-  fill('pf-sl', d.stop_loss);
+  if (!_trail(d)) fill('pf-t1', d.target1);
+  fill('pf-sl', _trail(d) || d.stop_loss);
   if (hint) hint.textContent = (name ? name + ' · ' : '') + 'مُلئ الهدف والوقف من آخر فرز';
 };
 
@@ -6510,7 +6561,7 @@ function openDetail(symbol, data, market, source = 'foras') {
     </div>
     <div class="stat-box">
       <div class="stat-label">وقف الخسارة</div>
-      <div class="stat-value" style="color:var(--red)">${data.stop_loss ? '$'+data.stop_loss : '—'}</div>
+      <div class="stat-value" style="color:var(--red)">${(source === 'foras' && _trail(data)) ? '$'+_trail(data).toFixed(2) : data.stop_loss ? '$'+data.stop_loss : '—'}</div>
     </div>
     <div class="stat-box">
       <div class="stat-label">الأسهم الحرة</div>
@@ -6522,7 +6573,16 @@ function openDetail(symbol, data, market, source = 'foras') {
     </div>
   `;
  
-  if (data.entry) {
+  const dTrail = source === 'foras' ? _trail(data) : null, dCur = market === 'sa' ? 'ر.س ' : '$';
+  if (dTrail) {
+    document.getElementById('detailLevels').innerHTML = `
+      <div class="tl-title">خطة الخروج · وقف متحرّك</div>
+      <div class="tl-grid">
+        <div class="tl-item tl-entry"><div class="tl-item-label">نقطة الدخول</div><div class="tl-item-val">${dCur}${data.entry}</div></div>
+        <div class="tl-item tl-stop"><div class="tl-item-label">الوقف اليوم</div><div class="tl-item-val">${dCur}${dTrail.toFixed(2)}</div></div>
+      </div>
+      <div class="detail-note" style="margin-top:12px"><b>القاعدة:</b> اطرح ${dCur}${(3 * data.atr).toFixed(2)} من أعلى إغلاق بعد دخولك، وهذا وقفك. إذا أغلق السهم تحته، فالخروج عند افتتاح الجلسة التالية. وأقصى مدة ${TRAIL_HOLD} جلسة.<br><b>نتيجة الاختبار:</b> تجريبي. أغلب الربح جاء من صفقات قليلة، ونحو نصف الصفقات خسرت، وأسوأها 30%.</div>`;
+  } else if (data.entry) {
     document.getElementById('detailLevels').innerHTML = `
       <div class="tl-title">مستويات التداول</div>
       <div class="tl-grid">
@@ -6630,9 +6690,10 @@ window.saveBuyDetail = async function() {
     id: symbol + '_' + Date.now(),
     symbol, sym: symbol, market,
     entry: price, qty, date,
-    stop_loss: data.stop_loss,
-    target1: data.target1,
-    target2: data.target2,
+    stop_loss: _trail(data) || data.stop_loss,
+    target1: _trail(data) ? null : data.target1,
+    target2: _trail(data) ? null : data.target2,
+    exit_rule: _trail(data) ? 'trail' : 'fixed', atr: _trail(data) ? data.atr : null,
     confidence: data.confidence,
     strategy: data.strategy_type || 'manual',
     registeredAt: new Date().toISOString(),
