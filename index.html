@@ -2395,6 +2395,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brass); box-shad
 
 .proof { font-size:13px; line-height:1.8; color:var(--text2); margin:0 0 16px; padding:0 4px; }
 .opt-verdict { font-size:14px; line-height:1.8; margin:10px 0 14px; padding:12px 14px; border-radius:10px; background:var(--bg3); color:var(--text); }
+.rules-old { margin-top:18px; opacity:.85; }
 .proof b { color:var(--text); }
 .lvl-labels.lvl-3 { grid-template-columns:repeat(3,1fr); }
 .lvl-rule { margin-top:8px; font-size:12px; color:var(--text2); }
@@ -2698,6 +2699,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
           </thead>
           <tbody id="perf-tbody"></tbody>
         </table></div>
+        <div id="perf-old"></div>
       </div>
  
       <!-- ── سجلّ الفرص ── -->
@@ -3745,8 +3747,7 @@ async function loadHome() {
     const rows = await metaDoc('log');
     if (rows) {
       const all = Array.isArray(rows) ? rows : (rows.rows || []);
-      const grp = { alpaca: [], yahoo: [] };
-      all.forEach(x => grp[x.src === 'alpaca' ? 'alpaca' : 'yahoo'].push(x));
+      const cur = all.filter(_newOpt), old = all.length - cur.length;
       // الوسيط الصحيح: للعدد الزوجي متوسّط الأوسطين. كان يأخذ
       // v[len/2] دائماً، فيُرجع للمصفوفة [-5, +5] القيمةَ +5 خضراء
       // والوسيط الحقيقي صفر — رقمٌ متحيّز للأعلى في خانةٍ تُقرأ حكماً
@@ -3759,12 +3760,12 @@ async function loadHome() {
         return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
       };
       out.push(_hmCard('<svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg> سجلّ العقود (ورقي)', '<div class="hm-grid">'
-        + _hmTile('بمصدر حيّ', grp.alpaca.length, null, 'ألباكا')
-        + _hmTile('وسيطها', _hmPct(med(grp.alpaca)), _hmCol(med(grp.alpaca)))
-        + _hmTile('قديمة', grp.yahoo.length, 'var(--text2)', 'ياهو — لا تُقارن')
+        + _hmTile('الحالي', cur.length, null, 'من 23 ديسمبر')
+        + _hmTile('وسيط أعلى ربح', _hmPct(med(cur)), _hmCol(med(cur)))
+        + _hmTile('السابق', old, 'var(--text2)', 'قواعد قديمة')
         + '</div>'
-        + '<div class="hm-note">الوسيطان لا يُجمعان: الصفوف القديمة مسعّرة بمصدر متأخّر ١٥–٢٢ دقيقة.</div>',
-        '<button class="hm-go" onclick="switchTab(\'performance\',null)">فتح</button>'));
+        + '<div class="hm-note">السابق محفوظ ولا يدخل في الحساب الجديد.</div>',
+        '<button class="hm-go" onclick="switchTab(\'options\',null)">فتح</button>'));
     }
   } catch (e) { /* يُترك بلا بطاقة بدل رقمٍ مخترع */ }
 
@@ -5035,17 +5036,26 @@ function paintOptSession() {
       body, true) + '</div>';
 }
 
+/* تغيّرت القواعد فجر ٢٣ ديسمبر: حدّ للسترايك، ووقف متحرّك للأسهم.
+   ما قبلها يبقى معروضاً تحت «السابق» ولا يدخل في أي حساب جديد. */
+const RULES_FROM = '2026-12-23', RULES_LABEL = '23 ديسمبر 2026';
+const _newOpt   = r => String(r.day || '') >= RULES_FROM;
+const _newPaper = t => t.exit_rule === 'trail';
+
 function paintOptLog() {
   const el = document.getElementById('opt-log');
   if (!el) return;
-  const d = _optLog;
-  const rows = (d && Array.isArray(d.rows)) ? d.rows.slice() : [];
-  if (!rows.length) {
-    el.innerHTML = '<div class="td-none"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> <b>سجل العقود</b> — لم يُسجَّل شيء بعد.<br>'
-      + 'كل فرصة تظهر أعلاه تُقيَّد هنا تلقائياً بسعرها ساعة ظهورها، '
-      + 'ثم يُقاس أعلى ما تبلغه بعدها حتى الانتهاء.</div>';
-    return;
-  }
+  const all = (_optLog && Array.isArray(_optLog.rows)) ? _optLog.rows : [];
+  const now = all.filter(_newOpt), old = all.filter(r => !_newOpt(r));
+  el.innerHTML = (now.length ? _optLogBlock(now, 'log', 'سجل العقود الحالي')
+      : '<div class="td-none"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> <b>سجل العقود الحالي</b> — بدأ من ' + RULES_LABEL
+        + ' ولم يُسجَّل فيه عقد بعد.<br>كل عقد يظهر أعلاه يُقيَّد هنا تلقائياً.</div>')
+    + (old.length ? '<div class="rules-old">' + _fold('oldlog', '<b>السجل السابق</b><span>' + old.length + ' عقداً بالقواعد القديمة</span>',
+        _optLogBlock(old, 'log_prev', 'تفاصيل العقود السابقة'), false) + '</div>' : '');
+}
+
+function _optLogBlock(src, key, label) {
+  const rows = src.slice();
   rows.reverse();
 
   const withPk = rows.filter(r => r.best_pct != null);
@@ -5126,8 +5136,8 @@ function paintOptLog() {
     + 'والهدف والوقف على <b>السهم</b>. والأوقات بتوقيت الرياض.'
     + '</div>';
   // الملخّص والإجماليات تبقى ظاهرة، والجدول الطويل يُطوى
-  el.innerHTML = '<div class="lg-wrap">' + _totalsBlock(tot)
-    + _fold('log', '<b><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> سجل العقود</b>'
+  return '<div class="lg-wrap">' + _totalsBlock(tot)
+    + _fold(key, '<b><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg> ' + label + '</b>'
                  + '<span>' + rows.length + ' فرصة مسجّلة · افتح للتفاصيل</span>', h, false)
     + '</div>';
 }
@@ -5701,7 +5711,7 @@ function autoRegisterPaperTrade(sym, data) {
  
   const trades = JSON.parse(localStorage.getItem('paperTrades') || '{}');
   // المفتوحة وحدها تمنع التكرار. كان وجود الرمز يمنعه إلى الأبد.
-  if (trades[sym] && trades[sym].status === 'open') return;
+  if (trades[sym] && trades[sym].status === 'open' && _newPaper(trades[sym])) return;
   const mk = _currentMarket || 'us', day = String(data.date || new Date().toISOString()).slice(0, 10);
   const id = `${mk}_${sym}_${day}`, trail = _trail(data);
   if (trades[sym] && trades[sym].id === id) return;
@@ -5726,7 +5736,7 @@ function autoRegisterPaperTrade(sym, data) {
       await waitForDB();
       const { doc, setDoc, getDocs, collection } = window._firestoreOps;
       if (!window._paperOpen) window._paperOpen = getDocs(collection(window._db, 'paper_trades'))
-        .then(q => { const m = {}; q.forEach(d => { const t = d.data(); if (t.status === 'open') m[`${t.market || 'us'}_${t.symbol || t.sym}`] = 1; m['id:' + d.id] = 1; }); return m; });
+        .then(q => { const m = {}; q.forEach(d => { const t = d.data(); if (t.status === 'open' && _newPaper(t)) m[`${t.market || 'us'}_${t.symbol || t.sym}`] = 1; m['id:' + d.id] = 1; }); return m; });
       const has = await window._paperOpen;
       if (has[`${mk}_${sym}`] === 1 || has['id:' + id]) return;
       has['id:' + id] = has[`${mk}_${sym}`] = 1;
@@ -5863,7 +5873,7 @@ async function loadPerformance() {
       ps.forEach(d => { byKey[d.id] = { ...(byKey[d.id] || {}), ...d.data(), id: d.id }; });
       // أعِد المُغلقة إلى السجل المحلي حتى يتسق العرض دون اتصال
       const back = {};
-      Object.values(byKey).forEach(t => { const k = t.sym || t.symbol; if (!back[k] || back[k].status !== 'open') back[k] = t; });
+      Object.values(byKey).forEach(t => { const k = t.sym || t.symbol; const p = back[k]; if (!p || p.status !== 'open' || (_newPaper(t) && !_newPaper(p) && t.status === 'open')) back[k] = t; });
       localStorage.setItem('paperTrades', JSON.stringify(back));
     } catch (e) { /* نكمل بالسجل المحلي */ }
  
@@ -5876,17 +5886,34 @@ async function loadPerformance() {
     } else {
       allAutoTrades = allAutoTrades.filter(t => !isSA(t.sym || t.symbol));
     }
-    renderPerfTable(allAutoTrades, tbody);
-    renderPerfSummary(allAutoTrades);
+    const cur = allAutoTrades.filter(_newPaper);
+    renderPerfTable(cur, tbody);
+    renderPerfSummary(cur);
+    renderPerfOld(allAutoTrades.filter(t => !_newPaper(t)));
   } catch(err) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text2)">خطأ في التحميل</td></tr>`;
   }
 }
  
+/* صفقات القواعد القديمة: معروضة كما انتهت، وخارج كل حساب جديد */
+function renderPerfOld(old) {
+  const el = document.getElementById('perf-old');
+  if (!el) return;
+  if (!old.length) { el.innerHTML = ''; return; }
+  const open = old.filter(t => t.status === 'open').length;
+  el.innerHTML = '<div class="rules-old">' + _fold('oldperf', '<b>السجل السابق</b><span>' + old.length + ' صفقة بالقواعد القديمة'
+      + (open ? ' · ' + open + ' ما زالت مفتوحة' : '') + '</span>',
+      '<div id="perf-old-sum" style="display:flex;gap:12px;margin:14px 0;flex-wrap:wrap"></div>'
+    + '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="trades-table" style="min-width:620px">'
+    + document.querySelector('#perf-tbody').closest('table').tHead.outerHTML + '<tbody id="perf-old-body"></tbody></table></div>', false) + '</div>';
+  renderPerfTable(old, document.getElementById('perf-old-body'));
+  renderPerfSummary(old, 'perf-old-sum');
+}
+
 function renderPerfTable(trades, tbody) {
   tbody.innerHTML = '';
   if (!trades.length) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text2)">لا توجد صفقات تلقائية بعد</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text2)">${_currentMarket === 'sa' ? 'السعودي متابعة فقط، فلا صفقات جديدة' : 'لا صفقات بعد. بدأ العدّ من ' + RULES_LABEL}</td></tr>`;
     return;
   }
   trades.forEach(t => {
@@ -5916,8 +5943,8 @@ function renderPerfTable(trades, tbody) {
   });
 }
  
-function renderPerfSummary(trades) {
-  const el = document.getElementById('perf-summary');
+function renderPerfSummary(trades, into) {
+  const el = document.getElementById(into || 'perf-summary');
   const open   = trades.filter(t => t.status === 'open');
   const closed = trades.filter(t => t.status !== 'open');
   const pnl    = t => (t.pnl_pct != null) ? t.pnl_pct
@@ -5936,7 +5963,7 @@ function renderPerfSummary(trades) {
   const box = (label, value, color, hint) => `
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 16px;text-align:center;min-width:92px">
       <div style="font-size:11px;color:var(--text2)">${label}</div>
-      <div style="font-size:20px;font-weight:700${color ? ';color:' + color : ''}">${value}</div>
+      <div style="font-size:20px;font-weight:700;direction:ltr${color ? ';color:' + color : ''}">${value}</div>
       ${hint ? `<div style="font-size:10px;color:var(--text2)">${hint}</div>` : ''}
     </div>`;
  
@@ -5953,7 +5980,7 @@ function renderPerfSummary(trades) {
         total == null ? null : (total >= 0 ? 'var(--green)' : 'var(--red)'),
         closed.length ? 'مجموع المغلقة' : '');
  
-  renderBench(closed, pnl, rate, avg);
+  if (!into) renderBench(closed, pnl, rate, avg);
 }
  
 // ── مقارنة الأداء الحيّ بالباكتست ──
