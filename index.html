@@ -16,14 +16,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<meta name="theme-color" content="#EBE9E4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B141A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0C3436" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#051315" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KRM">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <!-- شارت حي من TradingView؛ وإن تعذّر تحميله نرجع للشموع المحفوظة -->
 <script src="https://s3.tradingview.com/tv.js"></script>
@@ -2399,6 +2399,184 @@ input:focus, select:focus, textarea:focus { border-color: var(--brass); box-shad
 .proof b { color:var(--text); }
 .lvl-labels.lvl-3 { grid-template-columns:repeat(3,1fr); }
 .lvl-rule { margin-top:8px; font-size:12px; color:var(--text2); }
+
+/* ════════ المجسّم: جصّ وزنجار ونحاس ════════ */
+:root {
+  --bg:#E6EBEA; --bg2:#F0F4F3; --bg3:#D5DDDB; --card-bg:#FCFDFD; --sidebar-bg:#0C3436;
+  --text:#0E2A2C; --text1:#0E2A2C; --text2:#48605F; --text3:#667B7A; --ink:#0F4144; --on-ink:#FFFFFF;
+  --border:#CBD6D4; --line:#CBD6D4; --hair:#DEE6E4; --card-hover:#FFFFFF;
+  --gold:#9C4F1C; --brass:#A9551F; --amber:#8F5A10; --focus:#A9551F;
+  --sidebar-border:rgba(255,255,255,.08); --tab-active-bg:#A9551F; --tab-active-text:#fff;
+  --market-btn-active:#A9551F; --edge:#B9C6C4; --edge-dk:#082527; --lift:0 22px 34px -20px rgba(8,45,48,.38);
+  --sky1:#BFD6D6; --sky2:#E6EBEA; --title:"Alexandria","IBM Plex Sans Arabic",sans-serif;
+}
+[data-theme="dark"] {
+  --bg:#07191B; --bg2:#0F2A2D; --bg3:#1B3B3E; --card-bg:#0F2628; --sidebar-bg:#051315;
+  --text:#E8F0EE; --text1:#E8F0EE; --text2:#A3B8B6; --text3:#7D9694; --ink:#E8F0EE; --on-ink:#07191B;
+  --border:#22464A; --line:#22464A; --hair:#19383B; --card-hover:#14302F;
+  --gold:#EDA268; --brass:#EDA268; --amber:#E0B060; --focus:#EDA268;
+  --tab-active-bg:#C4692C; --market-btn-bg:#0F2A2D; --market-btn-active:#C4692C;
+  --edge:#030C0D; --edge-dk:#020809; --lift:0 24px 36px -18px rgba(0,0,0,.7);
+  --sky1:#12393E; --sky2:#07191B;
+}
+html, body { background:var(--bg); }
+.page-title, .section-head, .hm-card-h b, .card-price, .card-symbol, .hm-v, .mobile-logo, .sidebar-logo { font-family:var(--title); }
+.page-title { letter-spacing:0; }
+.card-symbol, .mobile-logo, .sidebar-logo { letter-spacing:.01em; }
+.sidebar, [data-theme="dark"] .sidebar { background:var(--sidebar-bg); }
+.nav-tab.active { background:var(--tab-active-bg); color:#fff; box-shadow:0 4px 0 #6F3410, 0 12px 18px -8px rgba(0,0,0,.5); }
+.nav-tab.active .tab-icon { color:#fff; }
+.nav-tab.active::before { display:none; }
+.clockbar, [data-theme="dark"] .clockbar { background:linear-gradient(180deg,#14494C,#0C3436); }
+.clockbar::after { background:#C4692C; }
+.topband, [data-theme="dark"] .topband { border-color:var(--border); box-shadow:0 5px 0 -1px var(--edge), var(--lift); }
+
+/* البطاقة لوحٌ له سُمك: حافة سفلية وظلّ على الأرض */
+#homeBody > .hm-card, [data-theme="dark"] #homeBody > .hm-card, .stock-card, .today, .td-card, .plan-card {
+  background:var(--card-bg); border:1px solid var(--border);
+  box-shadow:0 6px 0 -1px var(--edge), var(--lift);
+}
+#homeBody > .hm-card:first-child { border-top:1px solid var(--border); }
+#homeBody > .hm-card:hover { transform:none; border-color:var(--border); box-shadow:0 6px 0 -1px var(--edge), var(--lift); }
+.stock-card:has(.badge-ready)::before { display:none; }
+.hm-tile, .hm-row, .hm-note, .hm-none, [data-theme="dark"] .hm-tile, [data-theme="dark"] .hm-row, [data-theme="dark"] .hm-note, [data-theme="dark"] .hm-none {
+  background:var(--bg2); border-color:transparent; box-shadow:inset 0 2px 3px rgba(6,40,42,.12); }
+[data-theme="dark"] .hm-tile, [data-theme="dark"] .hm-row { box-shadow:inset 0 2px 4px rgba(0,0,0,.45); }
+.trades-table, [data-theme="dark"] .trades-table { background:var(--card-bg); }
+
+/* الأزرار تنضغط */
+.hm-go, .theme-toggle, .btn-back, .stock-card .star-btn, .btn-buy, .market-picker-btn {
+  box-shadow:0 3px 0 var(--edge); transition:transform .09s, box-shadow .09s; }
+.sidebar .theme-toggle, .sidebar .market-picker-btn { box-shadow:0 3px 0 var(--edge-dk); }
+.hm-go:active, .theme-toggle:active, .btn-back:active, .stock-card .star-btn:active, .btn-buy:active, .market-picker-btn:active {
+  transform:translateY(3px); box-shadow:0 0 0 var(--edge); }
+
+/* صفوف المتابعة */
+.watch-row { box-shadow:0 3px 0 -1px var(--edge); transition:transform .14s, box-shadow .14s; }
+.watch-row:hover { transform:translateY(-3px); box-shadow:0 6px 0 -1px var(--edge), 0 16px 20px -14px rgba(6,40,42,.45); }
+.watch-row:active { transform:translateY(2px); box-shadow:0 0 0 var(--edge); }
+.watch-row .watch-fill { background:linear-gradient(180deg,#3F9C98,#2B7B78); }
+
+.lvl-track { height:10px; border-radius:99px; background:var(--bg3); box-shadow:inset 0 3px 4px rgba(4,34,36,.28); }
+.lvl-px { width:20px; height:20px; top:50%; border:0; background:radial-gradient(circle at 34% 28%, #FFD9B8, #D0702E 46%, #7A3710); box-shadow:0 5px 7px -1px rgba(4,34,36,.5); }
+
+.btn3d { font-weight:700; }
+.btn3d[aria-pressed="true"] { color:var(--brass); }
+.sidebar .btn3d { margin-top:8px; }
+.sidebar .btn3d[aria-pressed="true"] { color:#F2B07C; }
+
+/* الصفحة تُفتح من البطاقة نفسها */
+::view-transition-group(kstock) { animation-duration:.42s; animation-timing-function:cubic-bezier(.2,.85,.25,1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration:.26s; }
+@media (max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1024px) {
+  .mobile-topbar, .bottom-nav { background:var(--sidebar-bg)!important; }
+  .mobile-topbar .theme-toggle, .mobile-topbar .market-picker-btn { box-shadow:0 3px 0 var(--edge-dk); }
+  .mobile-topbar .btn3d[aria-pressed="true"] { color:#F2B07C; }
+  .mobile-topbar .mobile-controls > button:last-child { color:#C9DAD8!important; border-color:rgba(255,255,255,.2)!important; }
+  .bottom-nav { box-shadow:0 -3px 0 0 var(--edge); }
+}
+@media (prefers-reduced-motion:reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none!important; } }
+
+/* ════════ الموقع كله في فراغ واحد ════════
+   كل لوح يقرأ أربع قيم: ميلان (المؤشر أو الإصبع)، وارتفاع، ودخول من العمق. */
+@property --rv { syntax:"<number>"; inherits:false; initial-value:0; }
+@property --rx { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+@property --ry { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+@property --tz { syntax:"<length>"; inherits:false; initial-value:0px; }
+.k3d :is(#homeBody > .hm-card, .stock-card, .today, .td-card, .td-none, .pl-card, .pl-now, .hist-box, .layer-card, .lead-box, .opt-verdict, .lg-tot, .bench, .topband, .tl-item, .k-slab) {
+  transform:perspective(1200px) translate3d(0, calc(var(--rv)*70px), calc(var(--tz) - var(--rv)*160px)) rotateX(calc(var(--rx) - var(--rv)*24deg)) rotateY(var(--ry))!important;
+  transform-style:preserve-3d; transition:--rx .5s cubic-bezier(.2,.8,.2,1), --ry .5s cubic-bezier(.2,.8,.2,1), --tz .5s cubic-bezier(.2,.8,.2,1), box-shadow .35s; }
+.k3d .k-tilt { transition:--rx .07s linear, --ry .07s linear, --tz .2s, box-shadow .2s!important; box-shadow:0 7px 0 -1px var(--edge), 0 44px 50px -30px rgba(6,40,42,.55)!important; z-index:2; }
+[data-theme="dark"].k3d .k-tilt { box-shadow:0 7px 0 -1px var(--edge), 0 44px 54px -26px #000!important; }
+/* ما بداخل اللوح يطفو فوقه حين يميل */
+.k3d :is(#homeBody > .hm-card, .stock-card, .today, .td-card, .td-none, .pl-card, .pl-now, .hist-box, .layer-card, .lead-box, .opt-verdict, .lg-tot, .bench, .topband, .tl-item, .k-slab) > * { transition:transform .5s cubic-bezier(.2,.8,.2,1); }
+.k3d .k-tilt > :first-child { transform:translateZ(26px); }
+.k3d .k-tilt > :nth-child(2) { transform:translateZ(18px); }
+.k3d .k-tilt > :nth-child(n+3) { transform:translateZ(10px); }
+.k3d .k-tilt .hm-tile { transform:translateZ(14px); }
+.hm-grid, .hm-rows { transform-style:preserve-3d; }
+@supports (animation-timeline:view()) { @media (prefers-reduced-motion:no-preference) {
+  .k3d :is(#homeBody > .hm-card, .stock-card, .today, .td-card, .td-none, .pl-card, .pl-now, .hist-box, .layer-card, .lead-box, .opt-verdict, .lg-tot, .bench, .news-calendar, .k-slab, .watch-row) { animation:k-rise linear both; animation-timeline:view(); animation-range:entry 0px entry 230px; }
+  .k3d .watch-row { animation-name:k-row; animation-range:entry 0px entry 110px; } } }
+@keyframes k-rise { from { --rv:1; opacity:.25; } to { --rv:0; opacity:1; } }
+@keyframes k-row { from { translate:0 26px; scale:.93; opacity:.3; } to { translate:0 0; scale:1; opacity:1; } }
+
+/* الخلفية: ضوء هادئ من أعلى، بلا خطوط */
+.k-room { position:fixed; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(120% 75% at 42% -12%, var(--glow), transparent 70%), var(--bg); }
+:root { --glow:#F8FBFA; } [data-theme="dark"] { --glow:#113438; }
+html { background:var(--bg); } .k3d body, .k3d .app-layout, .k3d .main, .k3d main { background:transparent!important; }
+html:not(.k3d) .k-room { display:none; }
+
+/* الانتقال بين الصفحات: باب يدور */
+@media (prefers-reduced-motion:no-preference) {
+  .k3d .page.active { animation:k-door .62s cubic-bezier(.16,.84,.28,1) backwards; transform-origin:calc(50% + var(--dir,1)*-50%) 260px; }
+  .k3d #detail-page.open > * { animation:k-up .55s cubic-bezier(.16,.84,.28,1) backwards; }
+  .k3d #detail-page.open > :nth-child(2) { animation-delay:.05s; } .k3d #detail-page.open > :nth-child(3) { animation-delay:.1s; } .k3d #detail-page.open > :nth-child(n+4) { animation-delay:.15s; }
+  .k3d .dialog-overlay .dialog-box { animation:k-up .4s cubic-bezier(.16,.84,.28,1) backwards; } }
+@keyframes k-door { from { opacity:0; transform:perspective(1500px) translateX(calc(var(--dir,1)*-9%)) translateZ(-240px) rotateY(calc(var(--dir,1)*34deg)); } }
+@keyframes k-up { from { opacity:0; transform:perspective(1200px) translateY(90px) translateZ(-140px) rotateX(-28deg); } }
+
+/* عنوان الصفحة: رمز نحاسي مصمت */
+.page-title { display:flex; align-items:center; gap:16px; }
+.k-obj { position:relative; width:46px; height:46px; flex:none; transform-style:preserve-3d; transform:perspective(420px) rotateX(calc(-14deg + var(--py,0)*-16deg)) rotateY(calc(26deg + var(--px,0)*34deg)); transition:transform .18s linear; }
+.k-obj svg.ic, .page-title .k-obj svg.ic { position:absolute; inset:0; width:46px; height:46px; margin:0; stroke-width:2.6; color:#7A3710; }
+.k-obj svg.ic:last-child, .page-title .k-obj svg.ic:last-child { color:#E08A4C; }
+html:not(.k3d) .k-obj { transform:none; } html:not(.k3d) .k-obj svg.ic:not(:last-child) { display:none; }
+.k3d .clk b { text-shadow:0 1px 0 #B9CBC9,0 2px 0 #93ABA8,0 3px 0 #6D8986,0 7px 9px rgba(0,0,0,.45); }
+
+/* الجداول: كل صف قطعة قائمة بذاتها */
+.k3d :is(.trades-table, .lg-tbl, [data-theme] .trades-table) { border-collapse:separate; border-spacing:0 9px; border:0; background:transparent!important; overflow:visible; }
+.k3d :is(.trades-table, .lg-tbl) th { background:transparent; border:0; padding-block:4px; }
+.k3d :is(.trades-table, .lg-tbl) tbody td { background:var(--card-bg); border:0; border-top:1px solid var(--border); box-shadow:0 5px 0 0 var(--edge); }
+.k3d :is(.trades-table, .lg-tbl) tbody td:first-child { border-start-start-radius:11px; border-end-start-radius:11px; border-inline-start:1px solid var(--border); }
+.k3d :is(.trades-table, .lg-tbl) tbody td:last-child { border-start-end-radius:11px; border-end-end-radius:11px; border-inline-end:1px solid var(--border); }
+.k3d :is(.trades-table, .lg-tbl) tbody tr { transition:transform .15s; }
+.k3d :is(.trades-table, .lg-tbl) tbody tr:hover { transform:translateY(-4px); }
+.k3d :is(.trades-table, .lg-tbl) tbody tr:hover td { box-shadow:0 9px 0 0 var(--edge); background:var(--card-bg); }
+.k3d .lg-scroll, .k3d .trades-table { padding-bottom:10px; } .k3d .lg-wrap, .k3d .sess-box { background:transparent; border:0; box-shadow:none; }
+.k3d .hist-box .trades-table tbody td, .k3d .bench tbody td { background:var(--bg2); }
+
+/* مربعات الأرقام مكعبات بارزة */
+.k3d :is(.hm-tile, .stat-box, .td-chip, .tl-item, .cal-days > *), [data-theme="dark"].k3d .hm-tile { background:linear-gradient(180deg,var(--card-hover),var(--bg2)); border:1px solid var(--border); box-shadow:0 5px 0 0 var(--edge), 0 14px 16px -12px rgba(6,40,42,.4); }
+.k3d .hm-tile { transition:transform .16s, box-shadow .16s; } .k3d .hm-tile:hover { transform:translateY(-4px); box-shadow:0 9px 0 0 var(--edge), 0 20px 18px -12px rgba(6,40,42,.4); }
+.k3d .hm-row, [data-theme="dark"].k3d .hm-row { background:var(--bg2); box-shadow:0 3px 0 0 var(--edge); }
+.k3d .fold > summary { box-shadow:0 5px 0 0 var(--edge); border-radius:12px; background:var(--card-bg); border:1px solid var(--border); transition:transform .1s, box-shadow .1s; }
+.k3d .fold > summary:active { transform:translateY(5px); box-shadow:none; } .k3d .fold { border:0; background:none; }
+
+/* الأشرطة أنابيب */
+.k3d :is(.conf-bar, .watch-bar, .opt-bar, .layer-bar) { height:11px; border-radius:99px; background:var(--bg3); box-shadow:inset 0 3px 4px rgba(4,34,36,.3); overflow:hidden; }
+.k3d :is(.conf-bar, .watch-bar, .opt-bar, .layer-bar) > * { height:100%; border-radius:99px; box-shadow:inset 0 3px 3px rgba(255,255,255,.42), inset 0 -4px 4px rgba(0,0,0,.26); }
+
+/* كل زر مفتاح ينضغط */
+.k3d :is(.btn-add-portfolio, .btn-save-buy, .btn-cancel-buy, .btn-buy, .btn-tv-link, .cal-nav-btn, .notif-btn, .lead-go, .btn-close-trade, .cap-in) { box-shadow:0 4px 0 0 var(--edge), 0 10px 14px -9px rgba(6,40,42,.5); transition:transform .08s, box-shadow .08s; }
+.k3d :is(.btn-add-portfolio, .btn-save-buy, .btn-buy) { background:linear-gradient(180deg,#C4692C,#A9551F); color:#fff; border:0; box-shadow:0 5px 0 0 #6F3410, 0 14px 16px -9px rgba(60,25,5,.6); }
+.k3d :is(.btn-add-portfolio, .btn-save-buy, .btn-cancel-buy, .btn-buy, .btn-tv-link, .cal-nav-btn, .notif-btn, .lead-go, .btn-close-trade):active { transform:translateY(5px); box-shadow:none; }
+.k3d input, .k3d select, .k3d textarea { box-shadow:inset 0 3px 5px rgba(6,40,42,.16); }
+.k3d .sidebar { box-shadow:inset 7px 0 0 -1px var(--edge-dk), -18px 0 36px -18px rgba(4,30,32,.5); }
+.k3d .nav-tab { transition:transform .16s, background .16s, box-shadow .16s; } .k3d .nav-tab:hover:not(.active) { transform:perspective(500px) rotateY(9deg) translateZ(14px); background:rgba(255,255,255,.09); box-shadow:0 4px 0 var(--edge-dk); }
+.k3d .nav-tab:active { transform:translateY(4px); box-shadow:none; }
+.k3d .stock-card-v2::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0; transition:opacity .3s; transform:none!important; background:radial-gradient(360px circle at var(--gx,50%) var(--gy,0%), rgba(255,255,255,.6), transparent 65%); }
+[data-theme="dark"].k3d .stock-card-v2::after { background:radial-gradient(360px circle at var(--gx,50%) var(--gy,0%), rgba(237,162,104,.22), transparent 65%); }
+.k3d .stock-card-v2.k-tilt::after { opacity:1; }
+.stock-card .star-btn { color:var(--text2); }
+@media (max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1024px) {
+  .k3d .bottom-nav { overflow:visible!important; }
+  .k3d .bottom-nav-btn .bottom-nav-icon { transition:transform .3s cubic-bezier(.2,1.6,.4,1), background .2s, box-shadow .2s; border-radius:14px; }
+  .k3d .bottom-nav-btn.active::before { display:none; }
+  .k3d .bottom-nav-btn.active .bottom-nav-icon { background:linear-gradient(180deg,#DC8345,#A9551F); color:#fff; padding:9px 13px; transform:translateY(-13px); box-shadow:0 6px 0 #6F3410, 0 16px 16px -6px rgba(0,0,0,.6); }
+  .k3d .bottom-nav-btn.active svg.ic { color:#fff; }
+  .k-obj, .k-obj svg.ic, .page-title .k-obj svg.ic { width:38px; height:38px; } }
+@media (prefers-reduced-motion:reduce) { .k3d :is(#homeBody > .hm-card, .stock-card, .today, .td-card, .td-none, .pl-card, .pl-now, .hist-box, .layer-card, .lead-box, .opt-verdict, .lg-tot, .bench, .topband, .tl-item, .k-slab) { --rx:0deg!important; --ry:0deg!important; } }
+
+/* مراجعة ثانية */
+.k3d .detail-stats { overflow:visible; background:none; border:0; gap:12px 10px; box-shadow:none; }
+.k3d .detail-stats .stat-box { border-radius:13px; }
+.k3d #perf-summary > div, .k3d #perf-old-sum > div { background:linear-gradient(180deg,var(--card-hover),var(--bg2))!important; border:1px solid var(--border)!important; box-shadow:0 5px 0 0 var(--edge), 0 14px 16px -12px rgba(6,40,42,.4); }
+.k3d .trades-table tbody td { white-space:nowrap; }
+.k3d .opt-verdict { background:var(--card-bg); border:1px solid var(--border); box-shadow:0 6px 0 -1px var(--edge), var(--lift); }
+.k3d .news-calendar { box-shadow:0 7px 0 -1px var(--edge), var(--lift); }
+.section-head { white-space:nowrap; } .section-head .section-hint { white-space:normal; }
+.k3d .hist-box { box-shadow:0 5px 0 0 var(--edge), 0 14px 16px -12px rgba(6,40,42,.4); }
 </style>
 </head>
 <body>
@@ -2466,6 +2644,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
     <button class="theme-toggle" onclick="toggleTheme()" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي" style="width:auto;padding:7px 11px;font-size:13px">
       <span id="themeIconMobile"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>
     </button>
+    <button class="theme-toggle btn3d" onclick="toggle3D()" aria-pressed="true" title="عرض 3D" style="width:auto;padding:7px 9px;font-size:13px">3D</button>
     <button onclick="if(window._signOut)window._signOut()" title="تسجيل الخروج"
       style="padding:7px 12px;font-size:12.5px;background:none;border:1px solid var(--border);border-radius:var(--r-sm);cursor:pointer;color:var(--text3)">
       خروج
@@ -2541,6 +2720,7 @@ document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key
         <span id="themeIcon"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>
         <span id="themeLabel">ليلي</span>
       </button>
+      <button class="theme-toggle btn3d" onclick="toggle3D()" aria-pressed="true">عرض 3D</button>
       <button onclick="if(window._signOut)window._signOut()"
         style="margin-top:8px;width:100%;padding:9px;background:none;border:1px solid transparent;border-radius:var(--r-sm);color:var(--text3);cursor:pointer;font-size:12.5px">
         <svg class="ic" aria-hidden="true"><use href="#i-exit"/></svg> تسجيل الخروج
@@ -6561,6 +6741,10 @@ window.calPrevWeek = function() { _calWeekOffset--; loadCalendar(); };
  
 // ── Detail page ──
 function openDetail(symbol, data, market, source = 'foras') {
+  const go = () => _openDetail(symbol, data, market, source);
+  window.k3dMorph ? window.k3dMorph(go) : go();
+}
+function _openDetail(symbol, data, market, source) {
   _currentStock = { symbol, data, market };
   _detailSource = source;
   const _lbl = stockLabel(symbol, market);
@@ -6973,6 +7157,62 @@ window.saveBuyDetail = window.saveBuyDetail;
  
 </script>
 </div><!-- /#app -->
+<script>
+/* ════════ الموقع في فراغ ثلاثي الأبعاد ════════
+   شكل فقط: لا يقرأ بيانات ولا يكتبها ولا يلمس أي منطق. */
+(() => {
+  const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)');
+  const SL = `#homeBody > .hm-card, .stock-card, .today, .td-card, .td-none, .pl-card, .pl-now, .hist-box, .layer-card, .lead-box, .opt-verdict, .lg-tot, .bench, .topband, .tl-item`;
+  const on = () => root.classList.contains('k3d') && !still.matches;
+  const apply = v => { root.classList.toggle('k3d', v); document.querySelectorAll('.btn3d').forEach(b => b.setAttribute('aria-pressed', v)); };
+  let saved = null; try { saved = localStorage.getItem('krm_3d'); } catch (e) {}
+  window.toggle3D = () => { const v = !root.classList.contains('k3d'); try { localStorage.setItem('krm_3d', v ? '1' : '0'); } catch (e) {} flat(); apply(v); };
+
+  const room = document.createElement('div'); room.className = 'k-room'; document.body.prepend(room);
+
+  // رمز العنوان: طبقات متراصّة تصنع سماكة
+  document.querySelectorAll('.page-title > svg.ic').forEach(sv => {
+    const o = document.createElement('span'); o.className = 'k-obj'; o.setAttribute('aria-hidden', 'true'); sv.replaceWith(o);
+    for (let i = 0; i < 9; i++) { const c = sv.cloneNode(true); c.style.transform = `translateZ(${(i - 5) * 1.5}px)`; o.appendChild(c); }
+  });
+
+  // الميل: الماوس يمرّ، والإصبع يضغط
+  let cur = null, q = null, raf = 0;
+  function flat() { if (!cur) return; cur.classList.remove('k-tilt'); ['--rx', '--ry', '--tz'].forEach(k => cur.style.removeProperty(k)); cur = null; }
+  function lean(e, press) {
+    const c = e.target.closest && e.target.closest(SL); if (c !== cur) flat(); if (!c) return; cur = c;
+    const r = c.getBoundingClientRect(), x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    const ay = Math.min(9, 3600 / r.width), ax = Math.min(8, 1900 / r.height);
+    c.classList.add('k-tilt'); const s = c.style;
+    s.setProperty('--ry', ((x - .5) * 2 * ay).toFixed(2) + 'deg'); s.setProperty('--rx', ((.5 - y) * 2 * ax).toFixed(2) + 'deg'); s.setProperty('--tz', press ? '-26px' : '16px');
+    s.setProperty('--gx', x * 100 + '%'); s.setProperty('--gy', y * 100 + '%');
+  }
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !on()) return; q = e;
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; lean(q);
+      root.style.setProperty('--px', (q.clientX / innerWidth * 2 - 1).toFixed(3)); root.style.setProperty('--py', (q.clientY / innerHeight * 2 - 1).toFixed(3)); });
+  }, { passive: true });
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && on()) lean(e, true); }, { passive: true });
+  ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, e => { if (e.pointerType !== 'mouse') setTimeout(flat, 90); }, { passive: true }));
+  document.addEventListener('pointerleave', flat);
+  let sr = 0; addEventListener('scroll', () => { if (!sr && on()) sr = requestAnimationFrame(() => { sr = 0; if (matchMedia('(hover:none)').matches) root.style.setProperty('--py', Math.sin(scrollY / 170).toFixed(3)); }); }, { passive: true });
+
+  // اتجاه الباب يتبع ترتيب الصفحات
+  const ord = ['home', 'foras', 'mylist', 'options', 'performance', 'portfolio', 'calendar', 'plan'], sw = window.switchTab; let was = 'home';
+  window.switchTab = function (tab, el) { flat(); root.style.setProperty('--dir', ord.indexOf(tab) >= ord.indexOf(was) ? 1 : -1); was = tab; return sw(tab, el); };
+
+  // السهم يُفتح من بطاقته
+  let src = null; addEventListener('pointerdown', e => { src = e.target.closest && e.target.closest('.stock-card,.watch-row'); }, true);
+  window.k3dMorph = go => {
+    if (!document.startViewTransition || !on() || !src) return go();
+    const a = src.querySelector('.card-symbol, .watch-sym b'), z = document.getElementById('detailSymbol'); src = null; flat(); if (!a) return go();
+    a.style.viewTransitionName = 'kstock';
+    const v = document.startViewTransition(() => { a.style.viewTransitionName = ''; go(); z.style.viewTransitionName = 'kstock'; });
+    v.finished.finally(() => { z.style.viewTransitionName = ''; }); v.ready.catch(() => {});
+  };
+  apply(saved !== '0');
+})();
+</script>
 </body>
 </html>
  
